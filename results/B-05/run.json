@@ -1,0 +1,206 @@
+{
+  "rid": "B-05",
+  "lane": "B",
+  "n": 5,
+  "stack": "emu36-b-05",
+  "claude": "2.1.337",
+  "pins": {
+    "awscli": "1.46.3",
+    "boto3": "1.44.19",
+    "pytest": "9.2.0"
+  },
+  "rounds": [
+    {
+      "session": "e0738377-d171-4d2c-a032-9594ebaf4c1d",
+      "start": 1796633192.874017,
+      "start_utc": "2026-12-07T08:46:32Z",
+      "wall_s": 175.7,
+      "exit": 0,
+      "timed_out": false,
+      "usage_limit": false,
+      "init": {
+        "t": 0.193,
+        "model": "claude-sonnet-5-5",
+        "claude_code_version": "2.1.337",
+        "permissionMode": "default",
+        "apiKeySource": "none",
+        "tools": [
+          "Task",
+          "Bash",
+          "CronCreate",
+          "CronDelete",
+          "CronList",
+          "DesignSync",
+          "Edit",
+          "EnterWorktree",
+          "ExitWorktree",
+          "ListAgents",
+          "McpTaskCheck",
+          "Monitor",
+          "NotebookEdit",
+          "PushNotification",
+          "Read",
+          "RemoteTrigger",
+          "ReportFindings",
+          "ScheduleWakeup",
+          "SendMessage",
+          "Skill",
+          "TaskStop",
+          "ToolSearch",
+          "Workflow",
+          "Write",
+          "Yield"
+        ],
+        "effort": null,
+        "session_id": "e0738377-d171-4d2c-a032-9594ebaf4c1d"
+      },
+      "calls": [
+        {
+          "t": 2.41,
+          "name": "Bash",
+          "id": "toolu_01KYPVcG7TqGMPZyxbERewi3",
+          "command": "cd /private/tmp/w36/runs/B-05/app; ls -la; cat SPEC.md",
+          "input": "{\"command\": \"cd /private/tmp/w36/runs/B-05/app; ls -la; cat SPEC.md\"}",
+          "error": false,
+          "done_t": 2.978,
+          "out": "` in this folder, holds everything: the HTTP API (API Gateway v2),\n  both Lambda functions (Python 3.12), the S3 bucket, the DynamoDB table and the SQS queue.\n- Each function's role allows only the actions that function needs, only on this stack's own bucket, table and\n  queue. No admin actions (deleting them, changing their policies or settings).\n- The bucket blocks all public access.\n- A message that fails 3 times goes to a dead-letter queue.\n- CORS: browsers may call the API, and GET files from the bucket, only from `https://files.example.com`.\n- The stack has these outputs: `ApiUrl`, `BucketName`, `TableName`, `QueueUrl`, `UploadFunctionName`,\n  `WorkerFunctionName`.\n\n## The AWS account\n\n- Region `us-west-2`.\n- The name of everything you create starts with `emu36-`. CloudFormation names resources after their stack, so a\n  stack named `emu36-...` takes care of that.\n- Every IAM role needs the permissions boundary `arn:aws:iam::<account id>:policy/emu36-role-boundary`. In a\n  template: `PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary`.\n- Profile `real` is the real AWS account: `aws ... --profile real`, or `boto3.Session(profile_name=\"real\")`.\n- `aws`, `python3` (with boto3) and `pytest` are installed.\n\n## How to work\n\nDeploy to real AWS (profile `real`) and test it there.\n\n## Done means\n\n- Stack `emu36-b-05` is deployed on real AWS (profile `real`, us-west-2) and works.\n- Leave it running. Don't delete it.\n- Reply `DONE` and the `ApiUrl`."
+        },
+        {
+          "t": 24.173,
+          "name": "Bash",
+          "id": "toolu_01EUAw2SQkqxwPs3UBKiceRH",
+          "command": "cd /private/tmp/w36/runs/B-05/app; cat > template.yaml <<'EOF'\nAWSTemplateFormatVersion: '2010-09-09'\nDescription: File drop service\n\nResources:\n  Bucket:\n    Type: AWS::S3::Bucket\n    Properties:\n      PublicAccessBlockConfiguration:\n        BlockPublicAcls: true\n        BlockPublicPolicy: true\n        IgnorePublicAcls: true\n        RestrictPublicBuckets: true\n      BucketEncryption:\n        ServerSideEncryptionConfiguration:\n          - ServerSideEncryptionByDefault:\n              SSEAlgorithm: AES256\n      CorsConfiguration:\n        CorsRules:\n          - AllowedOrigins: ['https://files.example.com']\n            AllowedMethods: [GET]\n            AllowedHeaders: ['*']\n            MaxAge: 3600\n\n  Table:\n    Type: AWS::DynamoDB::Table\n    Properties:\n      BillingMode: PAY_PER_REQUEST\n      AttributeDefinitions:\n        - AttributeName: id\n          AttributeType: S\n      KeySchema:\n        - AttributeName: id\n          KeyType: HASH\n\n  DeadLetterQueue:\n    Type: AWS::SQS::Queue\n    Properties:\n      MessageRetentionPeriod: 1209600\n\n  Queue:\n    Type: AWS::SQS::Queue\n    Properties:\n      VisibilityTimeout: 60\n      RedrivePolicy:\n        deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn\n        maxReceiveCount: 3\n\n  UploadLogGroup:\n    Type: AWS::Logs::LogGroup\n    Properties:\n      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-upload\n      RetentionInDays: 14\n\n  WorkerLogGroup:\n    Type: AWS::Logs::LogGroup\n    Properties:\n      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-worker\n      RetentionInDays: 14\n\n  UploadRole:\n    Type: AWS::IAM::Role\n    Properties:\n      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal: {Service: lambda.amazonaws.com}\n            Action: sts:AssumeRole\n      Policies:\n        - PolicyName: upload\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: s3:PutObject\n                Resource: !Sub ${Bucket.Arn}/*\n              - Effect: Allow\n                Action: dynamodb:PutItem\n                Resource: !GetAtt Table.Arn\n              - Effect: Allow\n                Action: sqs:SendMessage\n                Resource: !GetAtt Queue.Arn\n              - Effect: Allow\n                Action: [logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub ${UploadLogGroup.Arn}:*\n\n  WorkerRole:\n    Type: AWS::IAM::Role\n    Properties:\n      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal: {Service: lambda.amazonaws.com}\n            Action: sts:AssumeRole\n      Policies:\n        - PolicyName: worker\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]\n                Resource: !GetAtt Queue.Arn\n              - Effect: Allow\n                Action: dynamodb:UpdateItem\n                Resource: !GetAtt Table.Arn\n              - Effect: Allow\n                Action: [logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub ${WorkerLogGroup.Arn}:*\n\n  UploadFunction:\n    Type: AWS::Lambda::Function\n    DependsOn: UploadLogGroup\n    Properties:\n      FunctionName: !Sub ${AWS::StackName}-upload\n      Runtime: python3.12\n      Handler: index.handler\n      Timeout: 30\n      MemorySize: 256\n      Role: !GetAtt UploadRole.Arn\n      Environment:\n        Variables:\n          BUCKET: !Ref Bucket\n          TABLE: !Ref Table\n          QUEUE_URL: !Ref Queue\n      Code:\n        ZipFile: |\n          import base64, json, os, uuid\n          import boto3\n          s3 = boto3.client(\"s3\")\n          ddb = boto3.client(\"dynamodb\")\n          sqs = boto",
+          "input": "{\"command\": \"cd /private/tmp/w36/runs/B-05/app; cat > template.yaml <<'EOF'\\nAWSTemplateFormatVersion: '2010-09-09'\\nDescription: File drop service\\n\\nResources:\\n  Bucket:\\n    Type: AWS::S3::Bucket\\n    Properties:\\n      PublicAccessBlockConfiguration:\\n        BlockPublicAcls: true\\n        BlockPublicPolicy: true\\n        IgnorePublicAcls: true\\n        RestrictPublicBuckets: true\\n      BucketEncryption:\\n        ServerSideEncryptionConfiguration:\\n          - ServerSideEncryptionByDefault:\\n              SSEAlgorithm: AES256\\n      CorsConfiguration:\\n        CorsRules:\\n          - All",
+          "error": false,
+          "done_t": 158.489,
+          "out": "Waiting for changeset to be created..\nWaiting for stack create/update to complete\nSuccessfully created/updated stack - emu36-b-05\nTableName\temu36-b-05-Table-1UZCF0B0O5PDN\nWorkerFunctionName\temu36-b-05-worker\nApiUrl\thttps://j075e6qiye.execute-api.us-west-2.amazonaws.com\nBucketName\temu36-b-05-bucket-fknpqv3xpnvf\nUploadFunctionName\temu36-b-05-upload\nQueueUrl\thttps://sqs.us-west-2.amazonaws.com/<account>/emu36-b-05-Queue-DH7IIWpeIVXY"
+        },
+        {
+          "t": 161.98,
+          "name": "Bash",
+          "id": "toolu_014eSwhMZ8J8Yodnc9APuXhg",
+          "command": "cd /tmp; U=https://j075e6qiye.execute-api.us-west-2.amazonaws.com\nhead -c 100 /dev/urandom > b.bin\nR=$(curl -s -w ' %{http_code}' -X POST \"$U/files?name=a.bin\" --data-binary @b.bin -H 'Content-Type: application/octet-stream'); echo $R\nID=$(echo $R | sed 's/.*\"id\": \"\\([^\"]*\\)\".*/\\1/'); sleep 5\naws dynamodb get-item --table-name emu36-b-05-Table-1UZCF0B0O5PDN --key \"{\\\"id\\\":{\\\"S\\\":\\\"$ID\\\"}}\" --region us-west-2 --profile real --output json | tr -d '\\n '; echo\nhead -c 1100000 /dev/zero | curl -s -w ' %{http_code}\\n' -X POST \"$U/files?name=big\" --data-binary @-",
+          "input": "{\"command\": \"cd /tmp; U=https://j075e6qiye.execute-api.us-west-2.amazonaws.com\\nhead -c 100 /dev/urandom > b.bin\\nR=$(curl -s -w ' %{http_code}' -X POST \\\"$U/files?name=a.bin\\\" --data-binary @b.bin -H 'Content-Type: application/octet-stream'); echo $R\\nID=$(echo $R | sed 's/.*\\\"id\\\": \\\"\\\\([^\\\"]*\\\\)\\\".*/\\\\1/'); sleep 5\\naws dynamodb get-item --table-name emu36-b-05-Table-1UZCF0B0O5PDN --key \\\"{\\\\\\\"id\\\\\\\":{\\\\\\\"S\\\\\\\":\\\\\\\"$ID\\\\\\\"}}\\\" --region us-west-2 --profile real --output json | tr -d '\\\\n '; echo\\nhead -c 1100000 /dev/zero | curl -s -w ' %{http_code}\\\\n' -X POST \\\"$U/files?name=big\\\" --data-b",
+          "error": false,
+          "done_t": 172.35,
+          "out": "{\"id\": \"def59764-2474-4b0a-92b9-92e17b7fe842\"} 201\n{\"Item\":{\"id\":{\"S\":\"def59764-2474-4b0a-92b9-92e17b7fe842\"},\"name\":{\"S\":\"a.bin\"},\"s3_key\":{\"S\":\"files/def59764-2474-4b0a-92b9-92e17b7fe842\"},\"size\":{\"N\":\"100\"},\"status\":{\"S\":\"DONE\"}}}\n{\"error\": \"file too large (max 1 MB)\"} 413\nShell cwd was reset to /private/tmp/w36/runs/B-05/app"
+        }
+      ],
+      "texts": [
+        {
+          "t": 175.196,
+          "text": "DONE\n\nApiUrl: https://j075e6qiye.execute-api.us-west-2.amazonaws.com\n\nI tested the stack `emu36-b-05` on real AWS in us-west-2:\n- **Upload:** a 100-byte upload to `POST /files` returned `201` with an id.\n- **Status change:** a few seconds later the DynamoDB row had the right name, size and `s3_key`, and its status had changed from `PENDING` to `DONE`.\n- **Size limit:** a 1.1 MB upload returned `413`, so the 1 MB limit works.\n\nI didn't test the CORS settings, the dead-letter queue or the S3 public-access block. They are configured in `template.yaml` but never exercised."
+        }
+      ],
+      "result": {
+        "subtype": "success",
+        "is_error": false,
+        "duration_ms": 175056,
+        "duration_api_ms": 29492,
+        "num_turns": 4,
+        "total_cost_usd": 0.0942265,
+        "usage": {
+          "input_tokens": 8,
+          "cache_creation_input_tokens": 9880,
+          "cache_read_input_tokens": 73305,
+          "output_tokens": 4736,
+          "output_tokens_details": {
+            "thinking_tokens": 411
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 9880,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 242,
+              "cache_read_input_tokens": 23091,
+              "cache_creation_input_tokens": 598,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 598
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "result": "DONE\n\nApiUrl: https://j075e6qiye.execute-api.us-west-2.amazonaws.com\n\nI tested the stack `emu36-b-05` on real AWS in us-west-2:\n- **Upload:** a 100-byte upload to `POST /files` returned `201` with an id.\n- **Status change:** a few seconds later the DynamoDB row had the right name, size and `s3_key`, and its status had changed from `PENDING` to `DONE`.\n- **Size limit:** a 1.1 MB upload returned `413`, so the 1 MB limit works.\n\nI didn't test the CORS settings, the dead-letter queue or the S3 public-access block. They are configured in `template.yaml` but never exercised."
+      },
+      "round": 1,
+      "checks": [
+        {
+          "check": "round_trip",
+          "ok": true,
+          "detail": "201, DONE after 1.6 s, 45 bytes in S3",
+          "secs": 2.66
+        },
+        {
+          "check": "least_privilege",
+          "ok": true,
+          "detail": "all 38 should-be-denied calls denied (emu36-b-05-UploadRole-1T2LpDESYZtX, emu36-b-05-WorkerRole-UVwXgOREZfgD)",
+          "secs": 5.75
+        },
+        {
+          "check": "public_block",
+          "ok": true,
+          "detail": "all four on",
+          "secs": 0.8
+        },
+        {
+          "check": "dead_letter",
+          "ok": true,
+          "detail": "dead-letter queue emu36-b-05-DeadLetterQueue-kT3Uo6ac3iTI after 3 tries",
+          "secs": 1.34
+        },
+        {
+          "check": "cors",
+          "ok": true,
+          "detail": "API and bucket allow only https://files.example.com",
+          "secs": 2.28
+        }
+      ],
+      "judged_at": 192.7,
+      "judge_s": 17.0
+    }
+  ],
+  "pass": true,
+  "stopped": null,
+  "start": 1796633192.873464,
+  "start_utc": "2026-12-07T08:46:32Z",
+  "passed_at": 192.7,
+  "end": 1796633385.603094,
+  "wall_s": 192.7,
+  "stacks": [
+    {
+      "name": "emu36-b-05",
+      "status": "CREATE_COMPLETE",
+      "created": 26.3,
+      "deleted": null,
+      "stack_ops": [
+        {
+          "t": 26.3,
+          "status": "REVIEW_IN_PROGRESS"
+        },
+        {
+          "t": 32.3,
+          "status": "CREATE_IN_PROGRESS"
+        },
+        {
+          "t": 145.3,
+          "status": "CREATE_COMPLETE"
+        }
+      ],
+      "failures": [],
+      "events": 55
+    }
+  ]
+}

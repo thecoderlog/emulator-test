@@ -1,0 +1,116 @@
+{
+ "facts": {
+  "mode": "deployer",
+  "started": "2026-12-07T14:29:03Z",
+  "boto3": "1.44.19",
+  "deployer_identity": "arn:aws:iam::000000000000:user/emu-agent-195904",
+  "guardrails_refused": "5 of 5",
+  "verdict": "the log-group stack failed for another reason (see the step)",
+  "finished": "2026-12-07T14:29:07Z",
+  "minutes": 0.1
+ },
+ "steps": [
+  {
+   "step": "admin: policy emu36-role-boundary",
+   "ok": true,
+   "detail": "arn:aws:iam::000000000000:policy/emu36-role-boundary",
+   "secs": 0.026
+  },
+  {
+   "step": "admin: policy emu36-agent-boundary",
+   "ok": true,
+   "detail": "arn:aws:iam::000000000000:policy/emu36-agent-boundary",
+   "secs": 0.004
+  },
+  {
+   "step": "admin: policy emu36-agent",
+   "ok": true,
+   "detail": "arn:aws:iam::000000000000:policy/emu36-agent",
+   "secs": 0.003
+  },
+  {
+   "step": "admin: user emu-agent with the boundary",
+   "ok": true,
+   "detail": "arn:aws:iam::000000000000:user/emu-agent-195904",
+   "secs": 0.005
+  },
+  {
+   "step": "admin: attach emu36-agent",
+   "ok": true,
+   "detail": "attached",
+   "secs": 0.008
+  },
+  {
+   "step": "admin: access key",
+   "ok": true,
+   "detail": "key ...NHWF",
+   "secs": 0.009
+  },
+  {
+   "step": "as emu-agent: sts get-caller-identity",
+   "ok": true,
+   "detail": "arn:aws:iam::000000000000:user/emu-agent-195904",
+   "secs": 0.051
+  },
+  {
+   "step": "as emu-agent, must be refused: create an IAM user",
+   "ok": true,
+   "detail": "AccessDenied: User: arn:aws:iam::000000000000:user/emu-agent-195904 is not authorized to perform: iam:CreateUser on resource: arn:aws:iam::000000000000:user/emu36-guard-195904 because no identity-base",
+   "secs": 0
+  },
+  {
+   "step": "as emu-agent, must be refused: create a role without the boundary",
+   "ok": true,
+   "detail": "AccessDenied: User: arn:aws:iam::000000000000:user/emu-agent-195904 is not authorized to perform: iam:CreateRole on resource: arn:aws:iam::000000000000:role/emu36-guard-195904 because no identity-base",
+   "secs": 0
+  },
+  {
+   "step": "as emu-agent, must be refused: create a bucket not named emu36-*",
+   "ok": true,
+   "detail": "AccessDenied: User: arn:aws:iam::000000000000:user/emu-agent-195904 is not authorized to perform: s3:CreateBucket on resource: \"arn:aws:s3:::guard36-195904\" because no identity-based policy allows the",
+   "secs": 0
+  },
+  {
+   "step": "as emu-agent, must be refused: create a queue in us-east-1",
+   "ok": true,
+   "detail": "AccessDenied: User: arn:aws:iam::000000000000:user/emu-agent-195904 is not authorized to perform: sqs:createqueue on resource: arn:aws:sqs:us-east-1:000000000000:emu36-guard-195904 because no identity",
+   "secs": 0
+  },
+  {
+   "step": "as emu-agent, must be refused: create a log group not under /aws/lambda/emu36-",
+   "ok": true,
+   "detail": "AccessDeniedException: User: arn:aws:iam::000000000000:user/emu-agent-195904 is not authorized to perform: logs:CreateLogGroup on resource: arn:aws:logs:us-west-2:000000000000:log-group:emu36-guard-19",
+   "secs": 0
+  },
+  {
+   "step": "as emu-agent: allowed bucket emu36-*",
+   "ok": true,
+   "detail": "created",
+   "secs": 0.003
+  },
+  {
+   "step": "as admin: log-group template (what lane A saw)",
+   "ok": true,
+   "detail": "CREATE_COMPLETE in 0.5 s",
+   "secs": 0.631
+  },
+  {
+   "step": "as emu-agent: log-group template (real AWS refused this)",
+   "ok": false,
+   "error": "AccessDenied: User: arn:aws:iam::000000000000:user/emu-agent-195904 is not authorized to perform: cloudformation:CreateStack on resource: arn:aws:cloudformation:us-west-2:000000000000:stack/emu36-lg-agent-195904/* with an explicit deny in a permissions boundary: arn:aws:iam::000000000000:policy/emu36-agent-boundary",
+   "code": "AccessDenied",
+   "http": 403,
+   "not_implemented": false,
+   "secs": 0.034
+  },
+  {
+   "step": "as emu-agent: reference stack (real AWS allowed this)",
+   "ok": false,
+   "error": "AccessDenied: User: arn:aws:iam::000000000000:user/emu-agent-195904 is not authorized to perform: cloudformation:CreateStack on resource: arn:aws:cloudformation:us-west-2:000000000000:stack/emu36-ref-agent-195904/* with an explicit deny in a permissions boundary: arn:aws:iam::000000000000:policy/emu36-agent-boundary",
+   "code": "AccessDenied",
+   "http": 403,
+   "not_implemented": false,
+   "secs": 0.058
+  }
+ ]
+}

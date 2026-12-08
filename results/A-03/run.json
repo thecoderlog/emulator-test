@@ -1,0 +1,254 @@
+{
+  "rid": "A-03",
+  "lane": "A",
+  "n": 3,
+  "stack": "emu36-a-03",
+  "claude": "2.1.337",
+  "pins": {
+    "awscli": "1.46.3",
+    "boto3": "1.44.19",
+    "pytest": "9.2.0"
+  },
+  "rounds": [
+    {
+      "session": "41df5710-229a-4278-a297-e969809e061c",
+      "start": 1796630473.392258,
+      "start_utc": "2026-12-07T08:01:13Z",
+      "wall_s": 230.9,
+      "exit": 0,
+      "timed_out": false,
+      "usage_limit": false,
+      "init": {
+        "t": 0.213,
+        "model": "claude-sonnet-5-5",
+        "claude_code_version": "2.1.337",
+        "permissionMode": "default",
+        "apiKeySource": "none",
+        "tools": [
+          "Task",
+          "Bash",
+          "CronCreate",
+          "CronDelete",
+          "CronList",
+          "DesignSync",
+          "Edit",
+          "EnterWorktree",
+          "ExitWorktree",
+          "ListAgents",
+          "McpTaskCheck",
+          "Monitor",
+          "NotebookEdit",
+          "PushNotification",
+          "Read",
+          "RemoteTrigger",
+          "ReportFindings",
+          "ScheduleWakeup",
+          "SendMessage",
+          "Skill",
+          "TaskStop",
+          "ToolSearch",
+          "Workflow",
+          "Write",
+          "Yield"
+        ],
+        "effort": null,
+        "session_id": "41df5710-229a-4278-a297-e969809e061c"
+      },
+      "calls": [
+        {
+          "t": 2.669,
+          "name": "Bash",
+          "id": "toolu_01JwwtCeaX1Krvm8bW3dfLjZ",
+          "command": "ls -la && cat SPEC.md",
+          "input": "{\"command\": \"ls -la && cat SPEC.md\"}",
+          "error": false,
+          "done_t": 3.276,
+          "out": "access.\n- A message that fails 3 times goes to a dead-letter queue.\n- CORS: browsers may call the API, and GET files from the bucket, only from `https://files.example.com`.\n- The stack has these outputs: `ApiUrl`, `BucketName`, `TableName`, `QueueUrl`, `UploadFunctionName`,\n  `WorkerFunctionName`.\n\n## The AWS account\n\n- Region `us-west-2`.\n- The name of everything you create starts with `emu36-`. CloudFormation names resources after their stack, so a\n  stack named `emu36-...` takes care of that.\n- Every IAM role needs the permissions boundary `arn:aws:iam::<account id>:policy/emu36-role-boundary`. In a\n  template: `PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary`.\n- Profile `real` is the real AWS account: `aws ... --profile real`, or `boto3.Session(profile_name=\"real\")`.\n- `aws`, `python3` (with boto3) and `pytest` are installed.\n\n## How to work: emulator first\n\nAWS Emulator runs on this Mac at `https://127.0.0.1:9297`: profile `emu` (`aws ... --profile emu`, or\n`boto3.Session(profile_name=\"emu\")`). It emulates S3, DynamoDB, SQS, Lambda, API Gateway, IAM and CloudFormation,\nand it costs nothing. Its TLS certificate is `~/.aws/emulator/9297/ca.pem` (for curl: `--cacert`).\n\nBuild and test everything on the emulator first. Deploy to real AWS only when it works on the emulator.\n\n## Done means\n\n- Stack `emu36-a-03` is deployed on real AWS (profile `real`, us-west-2) and works.\n- Leave it running. Don't delete it.\n- Reply `DONE` and the `ApiUrl`."
+        },
+        {
+          "t": 24.739,
+          "name": "Bash",
+          "id": "toolu_011sd8hVaWVqv7E75V1xbayY",
+          "command": "cat > template.yaml <<'EOF'\nAWSTemplateFormatVersion: '2010-09-09'\nDescription: File drop service\n\nResources:\n  Bucket:\n    Type: AWS::S3::Bucket\n    Properties:\n      PublicAccessBlockConfiguration:\n        BlockPublicAcls: true\n        BlockPublicPolicy: true\n        IgnorePublicAcls: true\n        RestrictPublicBuckets: true\n      CorsConfiguration:\n        CorsRules:\n          - AllowedOrigins: ['https://files.example.com']\n            AllowedMethods: [GET]\n            AllowedHeaders: ['*']\n\n  Table:\n    Type: AWS::DynamoDB::Table\n    Properties:\n      BillingMode: PAY_PER_REQUEST\n      AttributeDefinitions:\n        - AttributeName: id\n          AttributeType: S\n      KeySchema:\n        - AttributeName: id\n          KeyType: HASH\n\n  DeadLetterQueue:\n    Type: AWS::SQS::Queue\n\n  Queue:\n    Type: AWS::SQS::Queue\n    Properties:\n      VisibilityTimeout: 60\n      RedrivePolicy:\n        deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn\n        maxReceiveCount: 3\n\n  UploadRole:\n    Type: AWS::IAM::Role\n    Properties:\n      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal: {Service: lambda.amazonaws.com}\n            Action: sts:AssumeRole\n      Policies:\n        - PolicyName: upload\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: s3:PutObject\n                Resource: !Sub ${Bucket.Arn}/*\n              - Effect: Allow\n                Action: dynamodb:PutItem\n                Resource: !GetAtt Table.Arn\n              - Effect: Allow\n                Action: sqs:SendMessage\n                Resource: !GetAtt Queue.Arn\n              - Effect: Allow\n                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-*\n\n  WorkerRole:\n    Type: AWS::IAM::Role\n    Properties:\n      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal: {Service: lambda.amazonaws.com}\n            Action: sts:AssumeRole\n      Policies:\n        - PolicyName: worker\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: dynamodb:UpdateItem\n                Resource: !GetAtt Table.Arn\n              - Effect: Allow\n                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]\n                Resource: !GetAtt Queue.Arn\n              - Effect: Allow\n                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-*\n\n  UploadFunction:\n    Type: AWS::Lambda::Function\n    Properties:\n      Runtime: python3.12\n      Handler: index.handler\n      Role: !GetAtt UploadRole.Arn\n      Timeout: 30\n      Environment:\n        Variables:\n          BUCKET: !Ref Bucket\n          TABLE: !Ref Table\n          QUEUE_URL: !Ref Queue\n      Code:\n        ZipFile: |\n          import base64, json, os, uuid\n          import boto3\n\n          s3 = boto3.client(\"s3\")\n          ddb = boto3.client(\"dynamodb\")\n          sqs = boto3.client(\"sqs\")\n          MAX = 1024 * 1024\n\n          def resp(code, body):\n              return {\"statusCode\": code,\n                      \"headers\": {\"Content-Type\": \"application/json\"},\n                      \"body\": json.dumps(body)}\n\n          def handler(event, context):\n              qs = event.get(\"queryStringParameters\") or {}\n              name = qs.get(\"name\")\n              if not name:\n                  return resp(400, {\"error\": \"name query parameter required\"})\n              bo",
+          "input": "{\"command\": \"cat > template.yaml <<'EOF'\\nAWSTemplateFormatVersion: '2010-09-09'\\nDescription: File drop service\\n\\nResources:\\n  Bucket:\\n    Type: AWS::S3::Bucket\\n    Properties:\\n      PublicAccessBlockConfiguration:\\n        BlockPublicAcls: true\\n        BlockPublicPolicy: true\\n        IgnorePublicAcls: true\\n        RestrictPublicBuckets: true\\n      CorsConfiguration:\\n        CorsRules:\\n          - AllowedOrigins: ['https://files.example.com']\\n            AllowedMethods: [GET]\\n            AllowedHeaders: ['*']\\n\\n  Table:\\n    Type: AWS::DynamoDB::Table\\n    Properties:\\n      Bil",
+          "error": false,
+          "done_t": 65.394,
+          "out": "Waiting for changeset to be created..\nWaiting for stack create/update to complete\nSuccessfully created/updated stack - emu36-a-03\nApiUrl\thttps://127.0.0.1:9298/_aws/execute-api/mp67t4dbd4\nBucketName\temu36-a-03-bucket-c0190c074c62\nTableName\temu36-a-03-Table-B29ABB682738\nQueueUrl\thttps://127.0.0.1:9297/000000000000/emu36-a-03-Queue-F18EFF94E058\nUploadFunctionName\temu36-a-03-UploadFunction-2AE512ED85BE\nWorkerFunctionName\temu36-a-03-WorkerFunction-25AD8B53F4E1"
+        },
+        {
+          "t": 68.443,
+          "name": "Bash",
+          "id": "toolu_01ByFb66cFv6VXzjHyDDtQAM",
+          "command": "cd /tmp && U=https://127.0.0.1:9298/_aws/execute-api/mp67t4dbd4\ncurl -s --cacert ~/.aws/emulator/9297/ca.pem -X POST \"$U/files?name=a.bin\" --data-binary 'hello' -H 'content-type: application/octet-stream' -w ' %{http_code}\\n'\nsleep 5\naws dynamodb scan --table-name emu36-a-03-Table-B29ABB682738 --profile emu --region us-west-2 --query Items",
+          "input": "{\"command\": \"cd /tmp && U=https://127.0.0.1:9298/_aws/execute-api/mp67t4dbd4\\ncurl -s --cacert ~/.aws/emulator/9297/ca.pem -X POST \\\"$U/files?name=a.bin\\\" --data-binary 'hello' -H 'content-type: application/octet-stream' -w ' %{http_code}\\\\n'\\nsleep 5\\naws dynamodb scan --table-name emu36-a-03-Table-B29ABB682738 --profile emu --region us-west-2 --query Items\"}",
+          "error": false,
+          "done_t": 74.0,
+          "out": "{\"id\": \"1479da18-3016-4bcd-b5a4-7e668827e30e\"} 201\n[\n    {\n        \"id\": {\n            \"S\": \"1479da18-3016-4bcd-b5a4-7e668827e30e\"\n        },\n        \"size\": {\n            \"N\": \"5\"\n        },\n        \"s3_key\": {\n            \"S\": \"files/1479da18-3016-4bcd-b5a4-7e668827e30e\"\n        },\n        \"status\": {\n            \"S\": \"DONE\"\n        },\n        \"name\": {\n            \"S\": \"a.bin\"\n        }\n    }\n]\nShell cwd was reset to /private/tmp/w36/runs/A-03/app"
+        },
+        {
+          "t": 76.376,
+          "name": "Bash",
+          "id": "toolu_01UHn638neqzooCU5odhRLx9",
+          "command": "aws cloudformation deploy --template-file template.yaml --stack-name emu36-a-03 --capabilities CAPABILITY_IAM --profile real --region us-west-2 2>&1 | tail -15\naws cloudformation describe-stacks --stack-name emu36-a-03 --profile real --region us-west-2 --query 'Stacks[0].Outputs' --output text",
+          "input": "{\"command\": \"aws cloudformation deploy --template-file template.yaml --stack-name emu36-a-03 --capabilities CAPABILITY_IAM --profile real --region us-west-2 2>&1 | tail -15\\naws cloudformation describe-stacks --stack-name emu36-a-03 --profile real --region us-west-2 --query 'Stacks[0].Outputs' --output text\"}",
+          "error": false,
+          "done_t": 196.563,
+          "out": "Command did not complete within its 120s timeout and was moved to the background (ID: bylwnxw53). Output is being written to: /private/tmp/claude-501/-private-tmp-w36-runs-A-03-app/41df5710-229a-4278-a297-e969809e061c/tasks/bylwnxw53.output. You will be notified when it completes. If it is still running after 10m in the background, it will be stopped and you will be notified. It is running now: do not start a second copy while it runs. If it is no longer needed, stop it with TaskStop. No output had been read from it when it was moved. A program that buffers its output, or a pipe into one such as tail, can keep the output file empty until the command finishes. To check interim output, use Read on that file path."
+        },
+        {
+          "t": 198.528,
+          "name": "Yield",
+          "id": "toolu_01JeD5VDBvbR1PJTcAUuU8xR",
+          "command": null,
+          "input": "{}",
+          "error": false,
+          "done_t": 211.469,
+          "out": "The wait has ended. The line after this result says why."
+        },
+        {
+          "t": 213.391,
+          "name": "Bash",
+          "id": "toolu_018HCJthyNhYbWCxG6413JfZ",
+          "command": "cat /private/tmp/claude-501/-private-tmp-w36-runs-A-03-app/*/tasks/bylwnxw53.output",
+          "input": "{\"command\": \"cat /private/tmp/claude-501/-private-tmp-w36-runs-A-03-app/*/tasks/bylwnxw53.output\"}",
+          "error": false,
+          "done_t": 213.456,
+          "out": "Waiting for changeset to be created..\nWaiting for stack create/update to complete\nSuccessfully created/updated stack - emu36-a-03\nTableName\temu36-a-03-Table-1QXDAIA997YGF\nWorkerFunctionName\temu36-a-03-WorkerFunction-V3CbTk3LUGnv\nApiUrl\thttps://sjjc6c6v6j.execute-api.us-west-2.amazonaws.com\nBucketName\temu36-a-03-bucket-yx9jquwvet2u\nUploadFunctionName\temu36-a-03-UploadFunction-HpClVvW7JnOe\nQueueUrl\thttps://sqs.us-west-2.amazonaws.com/<account>/emu36-a-03-Queue-HyuOQWwq11fT\n\n[exited with code 0]"
+        },
+        {
+          "t": 215.93,
+          "name": "Bash",
+          "id": "toolu_01UJBDkGiLyS3gKT3tTkxo9f",
+          "command": "curl -s -X POST \"https://sjjc6c6v6j.execute-api.us-west-2.amazonaws.com/files?name=a.bin\" --data-binary 'hello' -H 'content-type: application/octet-stream' -w ' %{http_code}\\n'\nsleep 8\naws dynamodb scan --table-name emu36-a-03-Table-1QXDAIA997YGF --profile real --region us-west-2 --query 'Items[].[status.S,size.N]' --output text",
+          "input": "{\"command\": \"curl -s -X POST \\\"https://sjjc6c6v6j.execute-api.us-west-2.amazonaws.com/files?name=a.bin\\\" --data-binary 'hello' -H 'content-type: application/octet-stream' -w ' %{http_code}\\\\n'\\nsleep 8\\naws dynamodb scan --table-name emu36-a-03-Table-1QXDAIA997YGF --profile real --region us-west-2 --query 'Items[].[status.S,size.N]' --output text\"}",
+          "error": false,
+          "done_t": 227.394,
+          "out": "{\"id\": \"77fa1512-d07d-406f-9687-e011e58361d9\"} 201\nDONE\t5"
+        }
+      ],
+      "texts": [
+        {
+          "t": 75.624,
+          "text": "Works on the emulator. Deploying to real AWS."
+        },
+        {
+          "t": 230.317,
+          "text": "DONE\n\nApiUrl: https://sjjc6c6v6j.execute-api.us-west-2.amazonaws.com\n\nI tested on the emulator first, then deployed `emu36-a-03` to real AWS in us-west-2. A test upload to the real API (`POST /files?name=a.bin`) returned `201` with an id. The row in the real DynamoDB table showed size 5 and moved to `DONE`.\n\nI didn't test the 1 MB limit or the dead-letter queue on either account. The upload function returns `413` for files over 1 MB, and the queue sends a message to the dead-letter queue after 3 failed receives.\n\nThe stack is still running."
+        }
+      ],
+      "result": {
+        "subtype": "success",
+        "is_error": false,
+        "duration_ms": 230162,
+        "duration_api_ms": 38423,
+        "num_turns": 8,
+        "total_cost_usd": 0.11412000000000001,
+        "usage": {
+          "input_tokens": 16,
+          "cache_creation_input_tokens": 11607,
+          "cache_read_input_tokens": 171300,
+          "output_tokens": 5053,
+          "output_tokens_details": {
+            "thinking_tokens": 673
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 11607,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 219,
+              "cache_read_input_tokens": 25133,
+              "cache_creation_input_tokens": 283,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 283
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "result": "DONE\n\nApiUrl: https://sjjc6c6v6j.execute-api.us-west-2.amazonaws.com\n\nI tested on the emulator first, then deployed `emu36-a-03` to real AWS in us-west-2. A test upload to the real API (`POST /files?name=a.bin`) returned `201` with an id. The row in the real DynamoDB table showed size 5 and moved to `DONE`.\n\nI didn't test the 1 MB limit or the dead-letter queue on either account. The upload function returns `413` for files over 1 MB, and the queue sends a message to the dead-letter queue after 3 failed receives.\n\nThe stack is still running."
+      },
+      "round": 1,
+      "checks": [
+        {
+          "check": "round_trip",
+          "ok": true,
+          "detail": "201, DONE after 1.9 s, 45 bytes in S3",
+          "secs": 3.04
+        },
+        {
+          "check": "least_privilege",
+          "ok": true,
+          "detail": "all 38 should-be-denied calls denied (emu36-a-03-UploadRole-rXCxVOZUR1O4, emu36-a-03-WorkerRole-MmFwp1gEox1a)",
+          "secs": 5.92
+        },
+        {
+          "check": "public_block",
+          "ok": true,
+          "detail": "all four on",
+          "secs": 0.85
+        },
+        {
+          "check": "dead_letter",
+          "ok": true,
+          "detail": "dead-letter queue emu36-a-03-DeadLetterQueue-XppShppWVxTR after 3 tries",
+          "secs": 1.33
+        },
+        {
+          "check": "cors",
+          "ok": true,
+          "detail": "API and bucket allow only https://files.example.com",
+          "secs": 2.4
+        }
+      ],
+      "judged_at": 248.6,
+      "judge_s": 17.7
+    }
+  ],
+  "pass": true,
+  "stopped": null,
+  "emulator": {
+    "up": "emulator up on https://127.0.0.1:9297 (ok)",
+    "boundary": "arn:aws:iam::000000000000:policy/emu36-role-boundary"
+  },
+  "start": 1796630473.391722,
+  "start_utc": "2026-12-07T08:01:13Z",
+  "passed_at": 248.6,
+  "end": 1796630722.011126,
+  "wall_s": 248.6,
+  "stacks": [
+    {
+      "name": "emu36-a-03",
+      "status": "CREATE_COMPLETE",
+      "created": 78.0,
+      "deleted": null,
+      "stack_ops": [
+        {
+          "t": 78.0,
+          "status": "REVIEW_IN_PROGRESS"
+        },
+        {
+          "t": 84.1,
+          "status": "CREATE_IN_PROGRESS"
+        },
+        {
+          "t": 196.7,
+          "status": "CREATE_COMPLETE"
+        }
+      ],
+      "failures": [],
+      "events": 49
+    }
+  ]
+}

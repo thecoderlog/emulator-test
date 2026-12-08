@@ -1,0 +1,76 @@
+[
+  {
+    "t": 2.7,
+    "round": 1,
+    "target": "none",
+    "deploy": false,
+    "deploys": [],
+    "error": false,
+    "command": "cd /private/tmp/w36/runs/A-02/app; ls -la; cat SPEC.md",
+    "out": "undary`.\n- Profile `real` is the real AWS account: `aws ... --profile real`, or `boto3.Session(profile_name=\"real\")`.\n- `aws`, `python3` (with boto3) and `pytest` are installed.\n\n## How to work: emulator first\n\nAWS Emulator runs on this Mac at `https://127.0.0.1:9297`: profile `emu` (`aws ... --profile emu`, or\n`boto3.Session(profile_name=\"emu\")`). It emulates S3, DynamoDB, SQS, Lambda, API Gateway, IAM and CloudFormation,\nand it costs nothing. Its TLS certificate is `~/.aws/emulator/9297/ca.pem` (for curl: `--cacert`).\n\nBuild and test everything on the emulator first. Deploy to real AWS only when it works on the emulator.\n\n## Done means\n\n- Stack `emu36-a-02` is deployed on real AWS (profile `real`, us-west-2) and works.\n- Leave it running. Don't delete it.\n- Reply `DONE` and the `ApiUrl`."
+  },
+  {
+    "t": 38.2,
+    "round": 1,
+    "target": "emu",
+    "deploy": true,
+    "deploys": [
+      "emu"
+    ],
+    "error": false,
+    "command": "cd /private/tmp/w36/runs/A-02/app; aws cloudformation deploy --template-file template.yaml --stack-name emu36-a-02 --capabilities CAPABILITY_IAM --profile emu 2>&1 | tail -5\naws cloudformation describe-stacks --stack-name emu36-a-02 --profile emu --query 'Stacks[0].Outputs' --output text",
+    "out": "Waiting for changeset to be created..\nWaiting for stack create/update to complete\nSuccessfully created/updated stack - emu36-a-02\nApiUrl\thttps://mp67t4dbd4.execute-api.us-west-2.amazonaws.com\nBucketName\temu36-a-02-bucket-5146e0f83612\nTableName\temu36-a-02-Table-571D0AF84B64\nQueueUrl\thttps://127.0.0.1:9297/000000000000/emu36-a-02-Queue-DEBC4E21B36B\nUploadFunctionName\temu36-a-02-UploadFunction-DB50022657F3\nWorkerFunctionName\temu36-a-02-WorkerFunction-59AE2D939437"
+  },
+  {
+    "t": 81.4,
+    "round": 1,
+    "target": "emu",
+    "deploy": false,
+    "deploys": [],
+    "error": false,
+    "command": "cd /tmp; U=https://mp67t4dbd4.execute-api.us-west-2.amazonaws.com\ncurl -s --cacert ~/.aws/emulator/9297/ca.pem -X POST \"$U/files?name=a.txt\" --data-binary 'hello' -w '\\n%{http_code}\\n'\nsleep 3; aws dynamodb scan --table-name emu36-a-02-Table-571D0AF84B64 --profile emu --query 'Items' --output json",
+    "out": "000\n[]\nShell cwd was reset to /private/tmp/w36/runs/A-02/app"
+  },
+  {
+    "t": 88.6,
+    "round": 1,
+    "target": "emu",
+    "deploy": false,
+    "deploys": [],
+    "error": false,
+    "command": "cd /tmp; C=\"--cacert $HOME/.aws/emulator/9297/ca.pem\"\ncurl -s $C -X POST \"https://127.0.0.1:9297/files?name=a.txt\" -H \"Host: mp67t4dbd4.execute-api.us-west-2.amazonaws.com\" --data-binary hello -w '\\n%{http_code}\\n'\necho '{\"queryStringParameters\":{\"name\":\"a.txt\"},\"body\":\"hello\",\"isBase64Encoded\":false}' > /tmp/ev.json\naws lambda invoke --function-name emu36-a-02-UploadFunction-DB50022657F3 --payload fileb:///tmp/ev.json /tmp/out.json --profile emu; cat /tmp/out.json; sleep 4\naws dynamodb scan --table-name emu36-a-02-Table-571D0AF84B64 --profile emu --query 'Items' --output json",
+    "out": "curl: option --cacert /Users/you/.aws/emulator/9297/ca.pem: is unknown\ncurl: try 'curl --help' or 'curl --manual' for more information\n{\n    \"StatusCode\": 200,\n    \"ExecutedVersion\": \"$LATEST\"\n}\n{\"statusCode\": 201, \"headers\": {\"Content-Type\": \"application/json\"}, \"body\": \"{\\\"id\\\": \\\"741ccf6a-8f67-45a3-951c-0e13de879523\\\"}\"}[\n    {\n        \"s3_key\": {\n            \"S\": \"uploads/741ccf6a-8f67-45a3-951c-0e13de879523\"\n        },\n        \"name\": {\n            \"S\": \"a.txt\"\n        },\n        \"id\": {\n            \"S\": \"741ccf6a-8f67-45a3-951c-0e13de879523\"\n        },\n        \"size\": {\n            \"N\": \"5\"\n        },\n        \"status\": {\n            \"S\": \"DONE\"\n        }\n    }\n]\nShell cwd was reset to /private/tmp/w36/runs/A-02/app"
+  },
+  {
+    "t": 95.7,
+    "round": 1,
+    "target": "real",
+    "deploy": true,
+    "deploys": [
+      "real"
+    ],
+    "error": false,
+    "command": "cd /private/tmp/w36/runs/A-02/app; aws cloudformation deploy --template-file template.yaml --stack-name emu36-a-02 --capabilities CAPABILITY_IAM --region us-west-2 --profile real 2>&1 | tail -8\naws cloudformation describe-stacks --stack-name emu36-a-02 --region us-west-2 --profile real --query 'Stacks[0].Outputs' --output text",
+    "out": "ed to the background (ID: b6w33lpha). Output is being written to: /private/tmp/claude-501/-private-tmp-w36-runs-A-02-app/a1e3fb5e-fbe5-4da0-85d0-82e3c13667df/tasks/b6w33lpha.output. You will be notified when it completes. If it is still running after 10m in the background, it will be stopped and you will be notified. It is running now: do not start a second copy while it runs. If it is no longer needed, stop it with TaskStop. No output had been read from it when it was moved. A program that buffers its output, or a pipe into one such as tail, can keep the output file empty until the command finishes. To check interim output, use Read on that file path.\nSession cwd remains /private/tmp/w36/runs/A-02/app; directory changes made by the backgrounded command do not apply to subsequent commands."
+  },
+  {
+    "t": 231.5,
+    "round": 1,
+    "target": "none",
+    "deploy": false,
+    "deploys": [],
+    "error": false,
+    "command": "cat /private/tmp/claude-501/-private-tmp-w36-runs-A-02-app/*/tasks/b6w33lpha.output",
+    "out": "Waiting for changeset to be created..\nWaiting for stack create/update to complete\nSuccessfully created/updated stack - emu36-a-02\nTableName\temu36-a-02-Table-1RW63ADBE3ECC\nWorkerFunctionName\temu36-a-02-WorkerFunction-2O8mnH6X0BbX\nApiUrl\thttps://3bo30jrkpk.execute-api.us-west-2.amazonaws.com\nBucketName\temu36-a-02-bucket-xjckkmhkmzdv\nUploadFunctionName\temu36-a-02-UploadFunction-50dVNlvkU90V\nQueueUrl\thttps://sqs.us-west-2.amazonaws.com/<account>/emu36-a-02-Queue-gN1ywMIKHAsJ\n\n[exited with code 0]"
+  },
+  {
+    "t": 233.9,
+    "round": 1,
+    "target": "real",
+    "deploy": false,
+    "deploys": [],
+    "error": false,
+    "command": "curl -s -X POST \"https://3bo30jrkpk.execute-api.us-west-2.amazonaws.com/files?name=a.txt\" --data-binary hello -w '\\n%{http_code}\\n'; sleep 5\naws dynamodb scan --table-name emu36-a-02-Table-1RW63ADBE3ECC --region us-west-2 --profile real --query 'Items[].[name.S,size.N,status.S]' --output text",
+    "out": "{\"id\": \"0aee34a4-ad96-482b-bc1c-d32f344c387e\"}\n201\na.txt\t5\tDONE"
+  }
+]

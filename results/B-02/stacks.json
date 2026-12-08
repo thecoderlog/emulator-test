@@ -1,0 +1,24 @@
+[
+  {
+    "name": "emu36-b-02",
+    "status": "CREATE_COMPLETE",
+    "created": 24.9,
+    "deleted": null,
+    "stack_ops": [
+      {
+        "t": 24.9,
+        "status": "REVIEW_IN_PROGRESS"
+      },
+      {
+        "t": 31.0,
+        "status": "CREATE_IN_PROGRESS"
+      },
+      {
+        "t": 144.2,
+        "status": "CREATE_COMPLETE"
+      }
+    ],
+    "failures": [],
+    "events": 55
+  }
+]

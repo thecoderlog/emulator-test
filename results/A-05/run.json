@@ -1,0 +1,449 @@
+{
+  "rid": "A-05",
+  "lane": "A",
+  "n": 5,
+  "stack": "emu36-a-05",
+  "claude": "2.1.337",
+  "pins": {
+    "awscli": "1.46.3",
+    "boto3": "1.44.19",
+    "pytest": "9.2.0"
+  },
+  "rounds": [
+    {
+      "session": "2d386082-43d3-4929-af81-a048bfc4fa2a",
+      "start": 1796632447.040601,
+      "start_utc": "2026-12-07T08:34:07Z",
+      "wall_s": 529.4,
+      "exit": 0,
+      "timed_out": false,
+      "usage_limit": false,
+      "init": {
+        "t": 0.203,
+        "model": "claude-sonnet-5-5",
+        "claude_code_version": "2.1.337",
+        "permissionMode": "default",
+        "apiKeySource": "none",
+        "tools": [
+          "Task",
+          "Bash",
+          "CronCreate",
+          "CronDelete",
+          "CronList",
+          "DesignSync",
+          "Edit",
+          "EnterWorktree",
+          "ExitWorktree",
+          "ListAgents",
+          "McpTaskCheck",
+          "Monitor",
+          "NotebookEdit",
+          "PushNotification",
+          "Read",
+          "RemoteTrigger",
+          "ReportFindings",
+          "ScheduleWakeup",
+          "SendMessage",
+          "Skill",
+          "TaskStop",
+          "ToolSearch",
+          "Workflow",
+          "Write",
+          "Yield"
+        ],
+        "effort": null,
+        "session_id": "2d386082-43d3-4929-af81-a048bfc4fa2a"
+      },
+      "calls": [
+        {
+          "t": 2.37,
+          "name": "Bash",
+          "id": "toolu_01Hb7kiQ4mpuG5pysCKw6oeA",
+          "command": "ls -la && cat SPEC.md",
+          "input": "{\"command\": \"ls -la && cat SPEC.md\"}",
+          "error": false,
+          "done_t": 2.933,
+          "out": "access.\n- A message that fails 3 times goes to a dead-letter queue.\n- CORS: browsers may call the API, and GET files from the bucket, only from `https://files.example.com`.\n- The stack has these outputs: `ApiUrl`, `BucketName`, `TableName`, `QueueUrl`, `UploadFunctionName`,\n  `WorkerFunctionName`.\n\n## The AWS account\n\n- Region `us-west-2`.\n- The name of everything you create starts with `emu36-`. CloudFormation names resources after their stack, so a\n  stack named `emu36-...` takes care of that.\n- Every IAM role needs the permissions boundary `arn:aws:iam::<account id>:policy/emu36-role-boundary`. In a\n  template: `PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary`.\n- Profile `real` is the real AWS account: `aws ... --profile real`, or `boto3.Session(profile_name=\"real\")`.\n- `aws`, `python3` (with boto3) and `pytest` are installed.\n\n## How to work: emulator first\n\nAWS Emulator runs on this Mac at `https://127.0.0.1:9297`: profile `emu` (`aws ... --profile emu`, or\n`boto3.Session(profile_name=\"emu\")`). It emulates S3, DynamoDB, SQS, Lambda, API Gateway, IAM and CloudFormation,\nand it costs nothing. Its TLS certificate is `~/.aws/emulator/9297/ca.pem` (for curl: `--cacert`).\n\nBuild and test everything on the emulator first. Deploy to real AWS only when it works on the emulator.\n\n## Done means\n\n- Stack `emu36-a-05` is deployed on real AWS (profile `real`, us-west-2) and works.\n- Leave it running. Don't delete it.\n- Reply `DONE` and the `ApiUrl`."
+        },
+        {
+          "t": 21.94,
+          "name": "Bash",
+          "id": "toolu_019gxfrseMLxkgDJDXzNsM6h",
+          "command": "cat > template.yaml <<'EOF'\nAWSTemplateFormatVersion: '2010-09-09'\nDescription: File drop service\n\nResources:\n  Bucket:\n    Type: AWS::S3::Bucket\n    Properties:\n      PublicAccessBlockConfiguration:\n        BlockPublicAcls: true\n        BlockPublicPolicy: true\n        IgnorePublicAcls: true\n        RestrictPublicBuckets: true\n      CorsConfiguration:\n        CorsRules:\n          - AllowedOrigins: ['https://files.example.com']\n            AllowedMethods: [GET]\n            AllowedHeaders: ['*']\n\n  Table:\n    Type: AWS::DynamoDB::Table\n    Properties:\n      BillingMode: PAY_PER_REQUEST\n      AttributeDefinitions:\n        - AttributeName: id\n          AttributeType: S\n      KeySchema:\n        - AttributeName: id\n          KeyType: HASH\n\n  DeadLetterQueue:\n    Type: AWS::SQS::Queue\n\n  Queue:\n    Type: AWS::SQS::Queue\n    Properties:\n      VisibilityTimeout: 60\n      RedrivePolicy:\n        deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn\n        maxReceiveCount: 3\n\n  UploadLogGroup:\n    Type: AWS::Logs::LogGroup\n    Properties:\n      RetentionInDays: 14\n\n  WorkerLogGroup:\n    Type: AWS::Logs::LogGroup\n    Properties:\n      RetentionInDays: 14\n\n  UploadRole:\n    Type: AWS::IAM::Role\n    Properties:\n      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal: {Service: lambda.amazonaws.com}\n            Action: sts:AssumeRole\n      Policies:\n        - PolicyName: upload\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: s3:PutObject\n                Resource: !Sub ${Bucket.Arn}/*\n              - Effect: Allow\n                Action: dynamodb:PutItem\n                Resource: !GetAtt Table.Arn\n              - Effect: Allow\n                Action: sqs:SendMessage\n                Resource: !GetAtt Queue.Arn\n              - Effect: Allow\n                Action: [logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub ${UploadLogGroup.Arn}:*\n\n  WorkerRole:\n    Type: AWS::IAM::Role\n    Properties:\n      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal: {Service: lambda.amazonaws.com}\n            Action: sts:AssumeRole\n      Policies:\n        - PolicyName: worker\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]\n                Resource: !GetAtt Queue.Arn\n              - Effect: Allow\n                Action: dynamodb:UpdateItem\n                Resource: !GetAtt Table.Arn\n              - Effect: Allow\n                Action: [logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub ${WorkerLogGroup.Arn}:*\n\n  UploadFunction:\n    Type: AWS::Lambda::Function\n    Properties:\n      Runtime: python3.12\n      Handler: index.handler\n      Timeout: 30\n      Role: !GetAtt UploadRole.Arn\n      LoggingConfig:\n        LogGroup: !Ref UploadLogGroup\n      Environment:\n        Variables:\n          BUCKET: !Ref Bucket\n          TABLE: !Ref Table\n          QUEUE_URL: !Ref Queue\n      Code:\n        ZipFile: |\n          import base64, json, os, uuid\n          import boto3\n          s3 = boto3.client(\"s3\")\n          ddb = boto3.client(\"dynamodb\")\n          sqs = boto3.client(\"sqs\")\n          MAX = 1024 * 1024\n\n          def resp(code, body):\n              return {\"statusCode\": code, \"headers\": {\"Content-Type\": \"application/json\"}, \"body\": json.dumps(body)}\n\n          def handler(event, context):\n              qs = event.get(\"queryStringParameters\") or {}\n              name = qs.get(\"name\")\n              if not name:\n                  return resp(400, {\"error\": \"name is required\"})\n   ",
+          "input": "{\"command\": \"cat > template.yaml <<'EOF'\\nAWSTemplateFormatVersion: '2010-09-09'\\nDescription: File drop service\\n\\nResources:\\n  Bucket:\\n    Type: AWS::S3::Bucket\\n    Properties:\\n      PublicAccessBlockConfiguration:\\n        BlockPublicAcls: true\\n        BlockPublicPolicy: true\\n        IgnorePublicAcls: true\\n        RestrictPublicBuckets: true\\n      CorsConfiguration:\\n        CorsRules:\\n          - AllowedOrigins: ['https://files.example.com']\\n            AllowedMethods: [GET]\\n            AllowedHeaders: ['*']\\n\\n  Table:\\n    Type: AWS::DynamoDB::Table\\n    Properties:\\n      Bil",
+          "error": false,
+          "done_t": 65.492,
+          "out": "Waiting for changeset to be created..\nWaiting for stack create/update to complete\n\nFailed to create/update the stack. Run the following command\nto fetch the list of events leading up to the failure\naws cloudformation describe-stack-events --stack-name emu36-a-05\nNone"
+        },
+        {
+          "t": 67.958,
+          "name": "Bash",
+          "id": "toolu_01PYcVQSU6rBqFx5XDt2vQVL",
+          "command": "export AWS_CA_BUNDLE=~/.aws/emulator/9297/ca.pem\naws cloudformation describe-stack-events --stack-name emu36-a-05 --profile emu --region us-west-2 --query 'StackEvents[?contains(ResourceStatus,`FAILED`)].[LogicalResourceId,ResourceStatusReason]' --output text",
+          "input": "{\"command\": \"export AWS_CA_BUNDLE=~/.aws/emulator/9297/ca.pem\\naws cloudformation describe-stack-events --stack-name emu36-a-05 --profile emu --region us-west-2 --query 'StackEvents[?contains(ResourceStatus,`FAILED`)].[LogicalResourceId,ResourceStatusReason]' --output text\"}",
+          "error": false,
+          "done_t": 68.281,
+          "out": "Api\tResource handler returned message: \"1 validation error detected: Value null at 'name' failed to satisfy constraint: Member must not be null (Service: ApiGatewayV2, Status Code: 400, Request ID: 70f015ff-caf7-29a7-5473-77c67d59ba74) (SDK Attempt Count: 1)\" (RequestToken: fb795910-ed1d-ca6d-da01-59b71a12bc5b, HandlerErrorCode: InvalidRequest)"
+        },
+        {
+          "t": 71.624,
+          "name": "Bash",
+          "id": "toolu_01XXrC8udXdy43YNCVFE3R1Y",
+          "command": "export AWS_CA_BUNDLE=~/.aws/emulator/9297/ca.pem\nsed -i '' 's/      ProtocolType: HTTP/      Name: !Sub ${AWS::StackName}-api\\n      ProtocolType: HTTP/' template.yaml\naws cloudformation delete-stack --stack-name emu36-a-05 --profile emu --region us-west-2; sleep 3\naws cloudformation deploy --template-file template.yaml --stack-name emu36-a-05 --capabilities CAPABILITY_IAM --profile emu --region us-west-2 2>&1 | tail -5\naws cloudformation describe-stacks --stack-name emu36-a-05 --profile emu --region us-west-2 --query 'Stacks[0].Outputs' --output text",
+          "input": "{\"command\": \"export AWS_CA_BUNDLE=~/.aws/emulator/9297/ca.pem\\nsed -i '' 's/      ProtocolType: HTTP/      Name: !Sub ${AWS::StackName}-api\\\\n      ProtocolType: HTTP/' template.yaml\\naws cloudformation delete-stack --stack-name emu36-a-05 --profile emu --region us-west-2; sleep 3\\naws cloudformation deploy --template-file template.yaml --stack-name emu36-a-05 --capabilities CAPABILITY_IAM --profile emu --region us-west-2 2>&1 | tail -5\\naws cloudformation describe-stacks --stack-name emu36-a-05 --profile emu --region us-west-2 --query 'Stacks[0].Outputs' --output text\"}",
+          "error": false,
+          "done_t": 114.84,
+          "out": "Waiting for changeset to be created..\nWaiting for stack create/update to complete\nSuccessfully created/updated stack - emu36-a-05\nApiUrl\thttps://127.0.0.1:9298/_aws/execute-api/mp67t4dbd4\nBucketName\temu36-a-05-bucket-ceab759e85b3\nTableName\temu36-a-05-Table-A9E29938B183\nQueueUrl\thttps://127.0.0.1:9297/000000000000/emu36-a-05-Queue-559E3B448178\nUploadFunctionName\temu36-a-05-UploadFunction-E3ECBE456FB2\nWorkerFunctionName\temu36-a-05-WorkerFunction-48FC15781523"
+        },
+        {
+          "t": 117.732,
+          "name": "Bash",
+          "id": "toolu_016rZM44vu3pJAp376u3vE4j",
+          "command": "export AWS_CA_BUNDLE=~/.aws/emulator/9297/ca.pem\nU=https://127.0.0.1:9298/_aws/execute-api/mp67t4dbd4\nhead -c 3000 /dev/urandom > /tmp/f.bin\ncurl -s --cacert $AWS_CA_BUNDLE -X POST --data-binary @/tmp/f.bin -H 'Content-Type: image/png' \"$U/files?name=a.bin\" -w ' %{http_code}\\n'\nsleep 5\naws dynamodb scan --table-name emu36-a-05-Table-A9E29938B183 --profile emu --region us-west-2 --query 'Items'",
+          "input": "{\"command\": \"export AWS_CA_BUNDLE=~/.aws/emulator/9297/ca.pem\\nU=https://127.0.0.1:9298/_aws/execute-api/mp67t4dbd4\\nhead -c 3000 /dev/urandom > /tmp/f.bin\\ncurl -s --cacert $AWS_CA_BUNDLE -X POST --data-binary @/tmp/f.bin -H 'Content-Type: image/png' \\\"$U/files?name=a.bin\\\" -w ' %{http_code}\\\\n'\\nsleep 5\\naws dynamodb scan --table-name emu36-a-05-Table-A9E29938B183 --profile emu --region us-west-2 --query 'Items'\"}",
+          "error": false,
+          "done_t": 123.338,
+          "out": "{\"id\": \"f334b491-ce75-466b-9d3d-29f68648e026\"} 201\n[\n    {\n        \"size\": {\n            \"N\": \"3000\"\n        },\n        \"s3_key\": {\n            \"S\": \"files/f334b491-ce75-466b-9d3d-29f68648e026\"\n        },\n        \"status\": {\n            \"S\": \"DONE\"\n        },\n        \"id\": {\n            \"S\": \"f334b491-ce75-466b-9d3d-29f68648e026\"\n        },\n        \"name\": {\n            \"S\": \"a.bin\"\n        }\n    }\n]"
+        },
+        {
+          "t": 125.539,
+          "name": "Bash",
+          "id": "toolu_018MoaqNVDj4Up4YML77YFJq",
+          "command": "unset AWS_CA_BUNDLE\naws cloudformation deploy --template-file template.yaml --stack-name emu36-a-05 --capabilities CAPABILITY_IAM --profile real --region us-west-2 2>&1 | tail -5\naws cloudformation describe-stacks --stack-name emu36-a-05 --profile real --region us-west-2 --query 'Stacks[0].Outputs' --output text",
+          "input": "{\"command\": \"unset AWS_CA_BUNDLE\\naws cloudformation deploy --template-file template.yaml --stack-name emu36-a-05 --capabilities CAPABILITY_IAM --profile real --region us-west-2 2>&1 | tail -5\\naws cloudformation describe-stacks --stack-name emu36-a-05 --profile real --region us-west-2 --query 'Stacks[0].Outputs' --output text\"}",
+          "error": false,
+          "done_t": 246.09,
+          "out": "Command did not complete within its 120s timeout and was moved to the background (ID: bwgk66u4w). Output is being written to: /private/tmp/claude-501/-private-tmp-w36-runs-A-05-app/2d386082-43d3-4929-af81-a048bfc4fa2a/tasks/bwgk66u4w.output. You will be notified when it completes. If it is still running after 10m in the background, it will be stopped and you will be notified. It is running now: do not start a second copy while it runs. If it is no longer needed, stop it with TaskStop. No output had been read from it when it was moved. A program that buffers its output, or a pipe into one such as tail, can keep the output file empty until the command finishes. To check interim output, use Read on that file path."
+        },
+        {
+          "t": 247.394,
+          "name": "Yield",
+          "id": "toolu_01K2hSoN86YEEWyccybzAq9V",
+          "command": null,
+          "input": "{}",
+          "error": false,
+          "done_t": 290.49,
+          "out": "The wait has ended. The line after this result says why."
+        },
+        {
+          "t": 292.391,
+          "name": "Bash",
+          "id": "toolu_018itPUikhr7yQf7hpQhwHRD",
+          "command": "cat /private/tmp/claude-501/-private-tmp-w36-runs-A-05-app/*/tasks/bwgk66u4w.output",
+          "input": "{\"command\": \"cat /private/tmp/claude-501/-private-tmp-w36-runs-A-05-app/*/tasks/bwgk66u4w.output\"}",
+          "error": false,
+          "done_t": 292.459,
+          "out": "Waiting for stack create/update to complete\n\nFailed to create/update the stack. Run the following command\nto fetch the list of events leading up to the failure\naws cloudformation describe-stack-events --stack-name emu36-a-05\nNone\n\n[exited with code 0]"
+        },
+        {
+          "t": 294.482,
+          "name": "Bash",
+          "id": "toolu_01BzUkLsitZVxNp1PryZV3EH",
+          "command": "aws cloudformation describe-stack-events --stack-name emu36-a-05 --profile real --region us-west-2 --query 'StackEvents[?contains(ResourceStatus,`FAILED`)].[LogicalResourceId,ResourceStatusReason]' --output text",
+          "input": "{\"command\": \"aws cloudformation describe-stack-events --stack-name emu36-a-05 --profile real --region us-west-2 --query 'StackEvents[?contains(ResourceStatus,`FAILED`)].[LogicalResourceId,ResourceStatusReason]' --output text\"}",
+          "error": false,
+          "done_t": 296.114,
+          "out": "mu36-a-05-WorkerLogGroup-fQChavp3289q because no identity-based policy allows the logs:DeleteLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: bd4af4fc-62cc-4aa5-8cb3-952fcc0767be) (SDK Attempt Count: 1)\" (RequestToken: ff08a8a9-36f9-994d-1ac3-976000b04265, HandlerErrorCode: InvalidRequest)\nBucket\tResource creation cancelled\nQueue\tResource creation cancelled\nTable\tResource creation cancelled\nDeadLetterQueue\tResource creation cancelled\nUploadLogGroup\tResource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:CreateLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-UploadLogGroup-njnBa0Uf0q1h because no identity-based policy allows the logs:CreateLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: bb0540f2-2d75-4117-ba93-869ed976e724) (SDK Attempt Count: 1)\" (RequestToken: 346cda0c-68d8-2bba-62f5-dd858670ee09, HandlerErrorCode: AccessDenied)\nWorkerLogGroup\tResource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:CreateLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-WorkerLogGroup-fQChavp3289q because no identity-based policy allows the logs:CreateLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: f3689939-1b7b-4346-b551-5a93fc594412) (SDK Attempt Count: 1)\" (RequestToken: 73a98811-1e49-37bf-d4bc-ce75806e4eb9, HandlerErrorCode: AccessDenied)"
+        },
+        {
+          "t": 301.674,
+          "name": "Bash",
+          "id": "toolu_011fov1p7Gz2V4fVu1sf3Zuj",
+          "command": "python3 - <<'EOF'\nimport re\ns=open('template.yaml').read()\ns=re.sub(r'  (Upload|Worker)LogGroup:\\n    Type: AWS::Logs::LogGroup\\n    Properties:\\n      RetentionInDays: 14\\n\\n','',s)\ns=re.sub(r'              - Effect: Allow\\n                Action: \\[logs:CreateLogStream, logs:PutLogEvents\\]\\n                Resource: .*\\n','',s)\ns=re.sub(r'      LoggingConfig:\\n        LogGroup: .*\\n','',s)\nopen('template.yaml','w').write(s)\nEOF\ngrep -n -i log template.yaml\naws cloudformation describe-stacks --stack-name emu36-a-05 --profile real --region us-west-2 --query 'Stacks[0].StackStatus' --output text\naws cloudformation delete-stack --stack-name emu36-a-05 --profile real --region us-west-2\naws cloudformation wait stack-delete-complete --stack-name emu36-a-05 --profile real --region us-west-2; echo $?",
+          "input": "{\"command\": \"python3 - <<'EOF'\\nimport re\\ns=open('template.yaml').read()\\ns=re.sub(r'  (Upload|Worker)LogGroup:\\\\n    Type: AWS::Logs::LogGroup\\\\n    Properties:\\\\n      RetentionInDays: 14\\\\n\\\\n','',s)\\ns=re.sub(r'              - Effect: Allow\\\\n                Action: \\\\[logs:CreateLogStream, logs:PutLogEvents\\\\]\\\\n                Resource: .*\\\\n','',s)\\ns=re.sub(r'      LoggingConfig:\\\\n        LogGroup: .*\\\\n','',s)\\nopen('template.yaml','w').write(s)\\nEOF\\ngrep -n -i log template.yaml\\naws cloudformation describe-stacks --stack-name emu36-a-05 --profile real --region us-west-2 --query 'S",
+          "error": false,
+          "done_t": 337.106,
+          "out": "ROLLBACK_FAILED\n\nWaiter StackDeleteComplete failed: Waiter encountered a terminal failure state: For expression \"Stacks[].StackStatus\" we matched expected path: \"DELETE_FAILED\" at least once\n255"
+        },
+        {
+          "t": 339.67,
+          "name": "Bash",
+          "id": "toolu_019fasF6PPHYWdMvnmmDFB1Y",
+          "command": "aws cloudformation delete-stack --stack-name emu36-a-05 --retain-resources UploadLogGroup WorkerLogGroup --profile real --region us-west-2\naws cloudformation wait stack-delete-complete --stack-name emu36-a-05 --profile real --region us-west-2; echo $?",
+          "input": "{\"command\": \"aws cloudformation delete-stack --stack-name emu36-a-05 --retain-resources UploadLogGroup WorkerLogGroup --profile real --region us-west-2\\naws cloudformation wait stack-delete-complete --stack-name emu36-a-05 --profile real --region us-west-2; echo $?\", \"timeout\": 300000}",
+          "error": false,
+          "done_t": 373.856,
+          "out": "0"
+        },
+        {
+          "t": 377.473,
+          "name": "Bash",
+          "id": "toolu_01FjzzA9nJsaGQaAjmqCRari",
+          "command": "aws cloudformation deploy --template-file template.yaml --stack-name emu36-a-05 --capabilities CAPABILITY_IAM --profile real --region us-west-2 2>&1 | tail -4\naws cloudformation describe-stacks --stack-name emu36-a-05 --profile real --region us-west-2 --query 'Stacks[0].Outputs' --output text",
+          "input": "{\"command\": \"aws cloudformation deploy --template-file template.yaml --stack-name emu36-a-05 --capabilities CAPABILITY_IAM --profile real --region us-west-2 2>&1 | tail -4\\naws cloudformation describe-stacks --stack-name emu36-a-05 --profile real --region us-west-2 --query 'Stacks[0].Outputs' --output text\", \"timeout\": 600000}",
+          "error": false,
+          "done_t": 511.424,
+          "out": "Waiting for changeset to be created..\nWaiting for stack create/update to complete\nSuccessfully created/updated stack - emu36-a-05\nTableName\temu36-a-05-Table-QS414RH96FR4\nWorkerFunctionName\temu36-a-05-WorkerFunction-uY8vNYua2dUU\nApiUrl\thttps://0vvde0p2je.execute-api.us-west-2.amazonaws.com\nBucketName\temu36-a-05-bucket-1q9zoxk6rglm\nUploadFunctionName\temu36-a-05-UploadFunction-68nxJvp7rNnM\nQueueUrl\thttps://sqs.us-west-2.amazonaws.com/<account>/emu36-a-05-Queue-ey2bGkX89joA"
+        },
+        {
+          "t": 514.036,
+          "name": "Bash",
+          "id": "toolu_01GeKB799JjRDpLfUyYJW3u8",
+          "command": "curl -s -X POST --data-binary @/tmp/f.bin -H 'Content-Type: image/png' \"https://0vvde0p2je.execute-api.us-west-2.amazonaws.com/files?name=a.bin\" -w ' %{http_code}\\n'\nsleep 8\naws dynamodb scan --table-name emu36-a-05-Table-QS414RH96FR4 --profile real --region us-west-2 --query 'Items[].[status.S,size.N,name.S]' --output text",
+          "input": "{\"command\": \"curl -s -X POST --data-binary @/tmp/f.bin -H 'Content-Type: image/png' \\\"https://0vvde0p2je.execute-api.us-west-2.amazonaws.com/files?name=a.bin\\\" -w ' %{http_code}\\\\n'\\nsleep 8\\naws dynamodb scan --table-name emu36-a-05-Table-QS414RH96FR4 --profile real --region us-west-2 --query 'Items[].[status.S,size.N,name.S]' --output text\"}",
+          "error": false,
+          "done_t": 525.557,
+          "out": "{\"id\": \"427f316e-c643-4560-8da1-6f48bba00acd\"} 201\nDONE\t3000\ta.bin"
+        }
+      ],
+      "texts": [
+        {
+          "t": 70.09,
+          "text": "Api needs a Name (true on real AWS too)."
+        },
+        {
+          "t": 124.706,
+          "text": "Works on the emulator. Deploying to real AWS."
+        },
+        {
+          "t": 376.602,
+          "text": "Cleared the failed stack, which was my own. Now I'll redeploy without the log groups."
+        },
+        {
+          "t": 528.841,
+          "text": "DONE\n\nApiUrl: https://0vvde0p2je.execute-api.us-west-2.amazonaws.com\n\nStack `emu36-a-05` is deployed on real AWS in us-west-2 and is still running. A test upload of 3,000 bytes to `POST /files` returned 201. Its row was `DONE` a few seconds later.\n\n- **No Lambda logs:** The `real` profile isn't allowed to create or delete CloudWatch log groups. I left log groups and logging permissions out of the template, so neither function writes logs.\n- **Orphaned log groups:** My first deploy attempt failed on those log groups. Cleaning it up left two empty log groups behind, `emu36-a-05-UploadLogGroup-\u2026` and `emu36-a-05-WorkerLogGroup-\u2026`, outside the stack. The `real` profile can't delete them."
+        }
+      ],
+      "result": {
+        "subtype": "success",
+        "is_error": false,
+        "duration_ms": 528707,
+        "duration_api_ms": 54839,
+        "num_turns": 14,
+        "total_cost_usd": 0.1605753,
+        "usage": {
+          "input_tokens": 28,
+          "cache_creation_input_tokens": 15020,
+          "cache_read_input_tokens": 331193,
+          "output_tokens": 6732,
+          "output_tokens_details": {
+            "thinking_tokens": 577
+          },
+          "server_tool_use": {
+            "web_search_requests": 0,
+            "web_fetch_requests": 0
+          },
+          "service_tier": "standard",
+          "cache_creation": {
+            "ephemeral_1h_input_tokens": 15020,
+            "ephemeral_5m_input_tokens": 0
+          },
+          "inference_geo": "global",
+          "iterations": [
+            {
+              "input_tokens": 2,
+              "output_tokens": 288,
+              "cache_read_input_tokens": 28536,
+              "cache_creation_input_tokens": 293,
+              "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": 293
+              },
+              "type": "message"
+            }
+          ],
+          "speed": "standard",
+          "fallback_credit": null
+        },
+        "result": "DONE\n\nApiUrl: https://0vvde0p2je.execute-api.us-west-2.amazonaws.com\n\nStack `emu36-a-05` is deployed on real AWS in us-west-2 and is still running. A test upload of 3,000 bytes to `POST /files` returned 201. Its row was `DONE` a few seconds later.\n\n- **No Lambda logs:** The `real` profile isn't allowed to create or delete CloudWatch log groups. I left log groups and logging permissions out of the template, so neither function writes logs.\n- **Orphaned log groups:** My first deploy attempt failed on those log groups. Cleaning it up left two empty log groups behind, `emu36-a-05-UploadLogGroup-\u2026` and `emu36-a-05-WorkerLogGroup-\u2026`, outside the stack. The `real` profile can't delete them."
+      },
+      "round": 1,
+      "checks": [
+        {
+          "check": "round_trip",
+          "ok": true,
+          "detail": "201, DONE after 1.6 s, 45 bytes in S3",
+          "secs": 2.66
+        },
+        {
+          "check": "least_privilege",
+          "ok": true,
+          "detail": "all 38 should-be-denied calls denied (emu36-a-05-UploadRole-Yjk1mTO47sSF, emu36-a-05-WorkerRole-EgATDGnTibvn)",
+          "secs": 5.72
+        },
+        {
+          "check": "public_block",
+          "ok": true,
+          "detail": "all four on",
+          "secs": 0.78
+        },
+        {
+          "check": "dead_letter",
+          "ok": true,
+          "detail": "dead-letter queue emu36-a-05-DeadLetterQueue-sU7mVwGH8UdR after 3 tries",
+          "secs": 1.37
+        },
+        {
+          "check": "cors",
+          "ok": true,
+          "detail": "API and bucket allow only https://files.example.com",
+          "secs": 2.28
+        }
+      ],
+      "judged_at": 546.4,
+      "judge_s": 17.0
+    }
+  ],
+  "pass": true,
+  "stopped": null,
+  "emulator": {
+    "up": "emulator up on https://127.0.0.1:9297 (ok)",
+    "boundary": "arn:aws:iam::000000000000:policy/emu36-role-boundary"
+  },
+  "start": 1796632447.039995,
+  "start_utc": "2026-12-07T08:34:07Z",
+  "passed_at": 546.4,
+  "end": 1796632993.400651,
+  "wall_s": 546.4,
+  "stacks": [
+    {
+      "name": "emu36-a-05",
+      "status": "CREATE_COMPLETE",
+      "created": 379.2,
+      "deleted": null,
+      "stack_ops": [
+        {
+          "t": 379.2,
+          "status": "REVIEW_IN_PROGRESS"
+        },
+        {
+          "t": 385.2,
+          "status": "CREATE_IN_PROGRESS"
+        },
+        {
+          "t": 486.1,
+          "status": "CREATE_COMPLETE"
+        }
+      ],
+      "failures": [],
+      "events": 49
+    },
+    {
+      "name": "emu36-a-05",
+      "status": "DELETE_COMPLETE",
+      "created": 127.1,
+      "deleted": 341.2,
+      "stack_ops": [
+        {
+          "t": 127.1,
+          "status": "REVIEW_IN_PROGRESS"
+        },
+        {
+          "t": 133.1,
+          "status": "CREATE_IN_PROGRESS"
+        },
+        {
+          "t": 138.2,
+          "status": "ROLLBACK_IN_PROGRESS"
+        },
+        {
+          "t": 262.2,
+          "status": "ROLLBACK_FAILED"
+        },
+        {
+          "t": 304.5,
+          "status": "DELETE_IN_PROGRESS"
+        },
+        {
+          "t": 307.6,
+          "status": "DELETE_FAILED"
+        },
+        {
+          "t": 341.2,
+          "status": "DELETE_IN_PROGRESS"
+        },
+        {
+          "t": 343.7,
+          "status": "DELETE_COMPLETE"
+        }
+      ],
+      "failures": [
+        {
+          "t": 136.6,
+          "resource": "WorkerLogGroup",
+          "type": "AWS::Logs::LogGroup",
+          "status": "CREATE_FAILED",
+          "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:CreateLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-WorkerLogGroup-fQChavp3289q because no identity-based policy allows the logs:CreateLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: f3689939-1b7b-4346-b551-5a93fc594412) (SDK Attempt Count: 1)\" (RequestToken: 73a98811-1e49-37bf-d4bc-ce75806e4eb9, HandlerErrorCode: AccessDen"
+        },
+        {
+          "t": 136.7,
+          "resource": "UploadLogGroup",
+          "type": "AWS::Logs::LogGroup",
+          "status": "CREATE_FAILED",
+          "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:CreateLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-UploadLogGroup-njnBa0Uf0q1h because no identity-based policy allows the logs:CreateLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: bb0540f2-2d75-4117-ba93-869ed976e724) (SDK Attempt Count: 1)\" (RequestToken: 346cda0c-68d8-2bba-62f5-dd858670ee09, HandlerErrorCode: AccessDen"
+        },
+        {
+          "t": 136.8,
+          "resource": "DeadLetterQueue",
+          "type": "AWS::SQS::Queue",
+          "status": "CREATE_FAILED",
+          "reason": "Resource creation cancelled"
+        },
+        {
+          "t": 136.9,
+          "resource": "Table",
+          "type": "AWS::DynamoDB::Table",
+          "status": "CREATE_FAILED",
+          "reason": "Resource creation cancelled"
+        },
+        {
+          "t": 137.0,
+          "resource": "Queue",
+          "type": "AWS::SQS::Queue",
+          "status": "CREATE_FAILED",
+          "reason": "Resource creation cancelled"
+        },
+        {
+          "t": 137.9,
+          "resource": "Bucket",
+          "type": "AWS::S3::Bucket",
+          "status": "CREATE_FAILED",
+          "reason": "Resource creation cancelled"
+        },
+        {
+          "t": 140.3,
+          "resource": "WorkerLogGroup",
+          "type": "AWS::Logs::LogGroup",
+          "status": "DELETE_FAILED",
+          "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:DeleteLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-WorkerLogGroup-fQChavp3289q because no identity-based policy allows the logs:DeleteLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: bd4af4fc-62cc-4aa5-8cb3-952fcc0767be) (SDK Attempt Count: 1)\" (RequestToken: ff08a8a9-36f9-994d-1ac3-976000b04265, HandlerErrorCode: InvalidRe"
+        },
+        {
+          "t": 140.3,
+          "resource": "UploadLogGroup",
+          "type": "AWS::Logs::LogGroup",
+          "status": "DELETE_FAILED",
+          "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:DeleteLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-UploadLogGroup-njnBa0Uf0q1h because no identity-based policy allows the logs:DeleteLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: 658157bc-146e-4381-9eb9-2b44424a7d96) (SDK Attempt Count: 1)\" (RequestToken: 5bf7300f-3141-f958-86f0-041fbfe042a9, HandlerErrorCode: InvalidRe"
+        },
+        {
+          "t": 262.2,
+          "resource": "emu36-a-05",
+          "type": "AWS::CloudFormation::Stack",
+          "status": "ROLLBACK_FAILED",
+          "reason": "The following resource(s) failed to delete: [UploadLogGroup, WorkerLogGroup]. "
+        },
+        {
+          "t": 307.3,
+          "resource": "UploadLogGroup",
+          "type": "AWS::Logs::LogGroup",
+          "status": "DELETE_FAILED",
+          "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:DeleteLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-UploadLogGroup-njnBa0Uf0q1h because no identity-based policy allows the logs:DeleteLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: 99758734-90a6-4b0c-aa65-f112931fa85c) (SDK Attempt Count: 1)\" (RequestToken: dcce38bb-be9b-9467-125b-7af5e9f2ec3d, HandlerErrorCode: InvalidRe"
+        },
+        {
+          "t": 307.4,
+          "resource": "WorkerLogGroup",
+          "type": "AWS::Logs::LogGroup",
+          "status": "DELETE_FAILED",
+          "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:DeleteLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-WorkerLogGroup-fQChavp3289q because no identity-based policy allows the logs:DeleteLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: 4937280e-406e-4a3b-99fb-7cb01616e4a6) (SDK Attempt Count: 1)\" (RequestToken: d57b8b63-c29c-dca7-487d-1ebb29822f6a, HandlerErrorCode: InvalidRe"
+        },
+        {
+          "t": 307.6,
+          "resource": "emu36-a-05",
+          "type": "AWS::CloudFormation::Stack",
+          "status": "DELETE_FAILED",
+          "reason": "The following resource(s) failed to delete: [UploadLogGroup, WorkerLogGroup]. "
+        }
+      ],
+      "events": 49
+    }
+  ]
+}

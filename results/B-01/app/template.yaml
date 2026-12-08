@@ -1,0 +1,209 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: File drop service
+Resources:
+  Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: ['https://files.example.com']
+            AllowedMethods: [GET]
+            AllowedHeaders: ['*']
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+  DeadLetterQueue:
+    Type: AWS::SQS::Queue
+  Queue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn
+        maxReceiveCount: 3
+  UploadRole:
+    Type: AWS::IAM::Role
+    Properties:
+      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: upload
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub ${Bucket.Arn}/*
+              - Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: !GetAtt Table.Arn
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt Queue.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-*
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: worker
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt Table.Arn
+              - Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !GetAtt Queue.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-*
+  UploadFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 30
+      Role: !GetAtt UploadRole.Arn
+      Environment:
+        Variables:
+          BUCKET: !Ref Bucket
+          TABLE: !Ref Table
+          QUEUE_URL: !Ref Queue
+      Code:
+        ZipFile: |
+          import base64, json, os, uuid
+          import boto3
+          s3 = boto3.client("s3")
+          ddb = boto3.client("dynamodb")
+          sqs = boto3.client("sqs")
+          MAX = 1024 * 1024
+
+          def resp(code, obj):
+              return {"statusCode": code, "headers": {"content-type": "application/json"}, "body": json.dumps(obj)}
+
+          def handler(event, context):
+              params = event.get("queryStringParameters") or {}
+              name = params.get("name")
+              if not name:
+                  return resp(400, {"error": "name is required"})
+              body = event.get("body") or ""
+              if event.get("isBase64Encoded"):
+                  data = base64.b64decode(body)
+              else:
+                  data = body.encode("utf-8")
+              if len(data) > MAX:
+                  return resp(413, {"error": "file too large"})
+              fid = str(uuid.uuid4())
+              key = "files/" + fid
+              s3.put_object(Bucket=os.environ["BUCKET"], Key=key, Body=data)
+              ddb.put_item(TableName=os.environ["TABLE"], Item={
+                  "id": {"S": fid}, "name": {"S": name}, "size": {"N": str(len(data))},
+                  "s3_key": {"S": key}, "status": {"S": "PENDING"}})
+              sqs.send_message(QueueUrl=os.environ["QUEUE_URL"], MessageBody=json.dumps({"id": fid}))
+              return resp(201, {"id": fid})
+  WorkerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 30
+      Role: !GetAtt WorkerRole.Arn
+      Environment:
+        Variables:
+          TABLE: !Ref Table
+      Code:
+        ZipFile: |
+          import json, os
+          import boto3
+          ddb = boto3.client("dynamodb")
+
+          def handler(event, context):
+              for rec in event["Records"]:
+                  fid = json.loads(rec["body"])["id"]
+                  ddb.update_item(
+                      TableName=os.environ["TABLE"], Key={"id": {"S": fid}},
+                      UpdateExpression="SET #s = :d",
+                      ConditionExpression="attribute_exists(id)",
+                      ExpressionAttributeNames={"#s": "status"},
+                      ExpressionAttributeValues={":d": {"S": "DONE"}})
+  EventMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt Queue.Arn
+      FunctionName: !Ref WorkerFunction
+      BatchSize: 10
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      ProtocolType: HTTP
+      Name: !Sub ${AWS::StackName}-api
+      CorsConfiguration:
+        AllowOrigins: ['https://files.example.com']
+        AllowMethods: [POST]
+        AllowHeaders: ['*']
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt UploadFunction.Arn
+      PayloadFormatVersion: '2.0'
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /files
+      Target: !Sub integrations/${Integration}
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+  InvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref UploadFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/POST/files
+Outputs:
+  ApiUrl:
+    Value: !GetAtt Api.ApiEndpoint
+  BucketName:
+    Value: !Ref Bucket
+  TableName:
+    Value: !Ref Table
+  QueueUrl:
+    Value: !Ref Queue
+  UploadFunctionName:
+    Value: !Ref UploadFunction
+  WorkerFunctionName:
+    Value: !Ref WorkerFunction

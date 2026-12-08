@@ -1,0 +1,347 @@
+{
+ "facts": {
+  "mode": "emu",
+  "started": "2026-12-07T05:11:06Z",
+  "boto3": "1.44.19",
+  "emulator_account": "000000000000",
+  "queue_url_form": "https://127.0.0.1:9297/000000000000/emu36-q-104107",
+  "lambda_python": {
+   "ok": true,
+   "python": "3.12.0",
+   "boto3": "1.0.0",
+   "event": {
+    "hello": "emu36"
+   },
+   "env": {
+    "AWS_ACCESS_KEY_ID": "<set>",
+    "AWS_DEFAULT_REGION": "us-west-2",
+    "AWS_EXECUTION_ENV": "AWS_Lambda_python3.12",
+    "AWS_LAMBDA_FUNCTION_MEMORY_SIZE": "128",
+    "AWS_LAMBDA_FUNCTION_NAME": "emu36-pure-104107",
+    "AWS_LAMBDA_FUNCTION_VERSION": "$LATEST",
+    "AWS_LAMBDA_INITIALIZATION_TYPE": "on-demand",
+    "AWS_LAMBDA_LOG_GROUP_NAME": "/aws/lambda/emu36-pure-104107",
+    "AWS_LAMBDA_LOG_STREAM_NAME": "2026/12/07/[$LATEST]1992e0b8549b4e299c9c56653d343bab",
+    "AWS_LAMBDA_METADATA_API": "127.0.0.1:9002",
+    "AWS_LAMBDA_METADATA_TOKEN": "<set>",
+    "AWS_LAMBDA_RUNTIME_API": "127.0.0.1:9001",
+    "AWS_REGION": "us-west-2",
+    "AWS_SECRET_ACCESS_KEY": "<set>",
+    "AWS_SESSION_TOKEN": "<set>",
+    "AWS_XRAY_CONTEXT_MISSING": "LOG_ERROR",
+    "AWS_XRAY_DAEMON_ADDRESS": "127.0.0.1:2000",
+    "LAMBDA_RUNTIME_DIR": "/var/runtime",
+    "LAMBDA_TASK_ROOT": "/var/task",
+    "PATH": "/usr/local/bin:/usr/bin/:/bin:/opt/bin",
+    "_HANDLER": "index.handler"
+   },
+   "cwd": "/var/task",
+   "uid": 993
+  },
+  "lambda_sdk": "{\"ok\": true, \"put\": {\"own\": \"written\", \"other\": \"ClientError: An error occurred (AccessDenied) when calling the PutObject operation: User: arn:aws:sts::000000000000:assumed-role/emu36-probe-role-104107/emu36-sdk-104107 is not authorized to perform: s3:PutObject \"}, \"endpoint\": null}",
+  "api_endpoint_form": "https://127.0.0.1:9298/_aws/execute-api/mp67t4dbd4",
+  "api_route": "the ApiEndpoint it returned",
+  "cfn_emulator": "CREATE_COMPLETE in 3.1 s",
+  "cfn_outputs": {
+   "ApiUrl": "https://127.0.0.1:9298/_aws/execute-api/e77k44w5b0",
+   "BucketName": "emu36-ref-104107-filesbucket-3df70c13c500",
+   "TableName": "emu36-ref-104107-FilesTable-C22374EBE318",
+   "QueueUrl": "https://127.0.0.1:9297/000000000000/emu36-ref-104107-FilesQueue-C710E43C5707",
+   "UploadFunctionName": "emu36-ref-104107-UploadFunction-E543E2A1275B",
+   "WorkerFunctionName": "emu36-ref-104107-WorkerFunction-89F967806FE9"
+  },
+  "cfn_resources": 14,
+  "finished": "2026-12-07T05:11:25Z",
+  "minutes": 0.3
+ },
+ "steps": [
+  {
+   "step": "health",
+   "ok": true,
+   "detail": "ok",
+   "secs": 0.032
+  },
+  {
+   "step": "sts get-caller-identity",
+   "ok": true,
+   "detail": "{\"UserId\": \"AIDAH5I7GEMO7ADXNFAZU\", \"Account\": \"000000000000\", \"Arn\": \"arn:aws:iam::000000000000:user/emulator\", \"ResponseMetadata\": {\"RequestId\": \"e4317745-3b28-4e53-b2d8-b7996ed38467\", \"HTTPStatusCode\": 200, \"HTTPHeaders\": {\"content-type\": \"text/xml\", \"content-length\": \"371\", \"date\": \"Mon, 07 Dec 2026 05:11:07 GMT\"}, \"RetryAttempts\": 0}}",
+   "secs": 0.113
+  },
+  {
+   "step": "s3 create bucket",
+   "ok": true,
+   "detail": "emu36-probe-104107",
+   "secs": 0.006
+  },
+  {
+   "step": "s3 create 2nd bucket",
+   "ok": true,
+   "detail": "emu36-other-104107",
+   "secs": 0.002
+  },
+  {
+   "step": "s3 put + get object",
+   "ok": true,
+   "detail": "hello",
+   "secs": 0.007
+  },
+  {
+   "step": "s3 public access block",
+   "ok": true,
+   "detail": "{\"BlockPublicAcls\": true, \"IgnorePublicAcls\": true, \"BlockPublicPolicy\": true, \"RestrictPublicBuckets\": true}",
+   "secs": 0.003
+  },
+  {
+   "step": "s3 bucket CORS",
+   "ok": true,
+   "detail": "[{\"AllowedMethods\": [\"GET\"], \"AllowedOrigins\": [\"https://files.example.com\"]}]",
+   "secs": 0.002
+  },
+  {
+   "step": "dynamodb create table",
+   "ok": true,
+   "detail": "ACTIVE after 3.01 s",
+   "secs": 3.013
+  },
+  {
+   "step": "dynamodb put/update/get",
+   "ok": true,
+   "detail": "{\"status\": {\"S\": \"DONE\"}, \"id\": {\"S\": \"x\"}}",
+   "secs": 0.02
+  },
+  {
+   "step": "sqs create dead-letter queue",
+   "ok": true,
+   "detail": "https://127.0.0.1:9297/000000000000/emu36-dlq-104107",
+   "secs": 0.051
+  },
+  {
+   "step": "sqs create queue with redrive",
+   "ok": true,
+   "detail": "https://127.0.0.1:9297/000000000000/emu36-q-104107",
+   "secs": 0.004
+  },
+  {
+   "step": "sqs redrive policy kept",
+   "ok": true,
+   "detail": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-west-2:000000000000:emu36-dlq-104107\",\"maxReceiveCount\":3}",
+   "secs": 0.003
+  },
+  {
+   "step": "sqs send + receive",
+   "ok": true,
+   "detail": "[\"ping\"]",
+   "secs": 0.008
+  },
+  {
+   "step": "iam create role (own bucket only)",
+   "ok": true,
+   "detail": "arn:aws:iam::000000000000:role/emu36-probe-role-104107",
+   "secs": 0.049
+  },
+  {
+   "step": "iam put role policy",
+   "ok": true,
+   "detail": "ok",
+   "secs": 0.006
+  },
+  {
+   "step": "iam role with a boundary that does not exist",
+   "ok": false,
+   "error": "NoSuchEntity: Scope ARN: arn:aws:iam::000000000000:policy/emu36-no-such-policy does not exist or is not attachable.",
+   "code": "NoSuchEntity",
+   "http": 404,
+   "not_implemented": false,
+   "secs": 0.005
+  },
+  {
+   "step": "iam malformed policy",
+   "ok": false,
+   "error": "MalformedPolicyDocument: Resource nope must be in ARN format or \"*\".",
+   "code": "MalformedPolicyDocument",
+   "http": 400,
+   "not_implemented": false,
+   "secs": 0.005
+  },
+  {
+   "step": "iam simulate (role on other bucket)",
+   "ok": true,
+   "detail": "[[\"s3:PutObject\", \"implicitDeny\"]]",
+   "secs": 0.006
+  },
+  {
+   "step": "lambda create python3.12",
+   "ok": true,
+   "detail": "Active",
+   "secs": 1.048
+  },
+  {
+   "step": "lambda invoke python3.12 (no SDK)",
+   "ok": true,
+   "detail": "{\"status\": 200, \"payload\": \"{\\\"ok\\\": true, \\\"python\\\": \\\"3.12.0\\\", \\\"boto3\\\": \\\"1.0.0\\\", \\\"event\\\": {\\\"hello\\\": \\\"emu36\\\"}, \\\"env\\\": {\\\"AWS_ACCESS_KEY_ID\\\": \\\"<set>\\\", \\\"AWS_DEFAULT_REGION\\\": \\\"us-west-2\\\", \\\"AWS_EXECUTION_ENV\\\": \\\"AWS_Lambda_python3.12\\\", \\\"AWS_LAMBDA_FUNCTION_MEMORY_SIZE\\\": \\\"128\\\", \\\"AWS_LAMBDA_FUNCTION_NAME\\\": \\\"emu36-pure-104107\\\", \\\"AWS_LAMBDA_FUNCTION_VERSION\\\": \\\"$LATEST\\\"...",
+   "secs": 0.075
+  },
+  {
+   "step": "lambda create with a role that does not exist",
+   "ok": false,
+   "error": "InvalidParameterValueException: The role defined for the function cannot be assumed by Lambda.",
+   "code": "InvalidParameterValueException",
+   "http": 400,
+   "not_implemented": false,
+   "secs": 0.008
+  },
+  {
+   "step": "lambda create python3.12 (boto3)",
+   "ok": true,
+   "detail": "Active",
+   "secs": 1.013
+  },
+  {
+   "step": "lambda boto3 call from inside (own + other bucket)",
+   "ok": true,
+   "detail": "{\"status\": 200, \"payload\": \"{\\\"ok\\\": true, \\\"put\\\": {\\\"own\\\": \\\"written\\\", \\\"other\\\": \\\"ClientError: An error occurred (AccessDenied) when calling the PutObject operation: User: arn:aws:sts::000000000000:assumed-role/emu36-probe-role-104107/emu36-sdk-104107 is not authorized to perform: s3:PutObject \\\"}, \\\"endpoint\\\": null}\"}",
+   "secs": 0.087
+  },
+  {
+   "step": "lambda create nodejs22.x",
+   "ok": true,
+   "detail": "Active",
+   "secs": 1.023
+  },
+  {
+   "step": "lambda invoke nodejs22.x",
+   "ok": true,
+   "detail": "{\"status\": 200, \"payload\": \"{\\\"ok\\\":true,\\\"node\\\":\\\"v22.0.0\\\"}\"}",
+   "secs": 0.026
+  },
+  {
+   "step": "lambda create (for the API)",
+   "ok": true,
+   "detail": "Active",
+   "secs": 1.022
+  },
+  {
+   "step": "http api create",
+   "ok": true,
+   "detail": "{\"ResponseMetadata\": {\"HTTPStatusCode\": 201, \"HTTPHeaders\": {\"content-type\": \"application/json\", \"content-length\": \"520\", \"date\": \"Mon, 07 Dec 2026 05:11:14 GMT\"}, \"RetryAttempts\": 0}, \"ApiEndpoint\": \"https://127.0.0.1:9298/_aws/execute-api/mp67t4dbd4\", \"ApiId\": \"mp67t4dbd4\", \"ApiKeySelectionExpression\": \"$request.header.x-api-key\", \"CorsConfiguration\": {\"AllowHeaders\": [\"content-type\"], \"AllowMet...",
+   "secs": 0.016
+  },
+  {
+   "step": "http api integration",
+   "ok": true,
+   "detail": "ur7ayid",
+   "secs": 0.007
+  },
+  {
+   "step": "http api route POST /files",
+   "ok": true,
+   "detail": "t1iw09q",
+   "secs": 0.007
+  },
+  {
+   "step": "http api $default stage",
+   "ok": true,
+   "detail": "$default",
+   "secs": 0.007
+  },
+  {
+   "step": "lambda permission for the API",
+   "ok": true,
+   "detail": "ok",
+   "secs": 0.01
+  },
+  {
+   "step": "http api call via the ApiEndpoint it returned",
+   "ok": true,
+   "detail": "201 b'{\"id\": \"probe\", \"got\": 11, \"route\": \"POST /files\", \"version\": \"2.0\"}'",
+   "secs": 0
+  },
+  {
+   "step": "http api CORS preflight",
+   "ok": true,
+   "detail": "[true, \"API and bucket allow only https://files.example.com\"]",
+   "secs": 0.03
+  },
+  {
+   "step": "lambda create (queue worker)",
+   "ok": true,
+   "detail": "Active",
+   "secs": 1.017
+  },
+  {
+   "step": "event source mapping (queue -> lambda)",
+   "ok": false,
+   "error": "InvalidParameterValueException: The function execution role does not have permissions to call ReceiveMessage on SQS",
+   "code": "InvalidParameterValueException",
+   "http": 400,
+   "not_implemented": false,
+   "secs": 0.01
+  },
+  {
+   "step": "cfn create reference stack",
+   "ok": true,
+   "detail": "arn:aws:cloudformation:us-west-2:000000000000:stack/emu36-ref-104107/f9f293f6-58a1-90c0-01c8-23081d5a9da6",
+   "secs": 4.088
+  },
+  {
+   "step": "cfn reference stack settles",
+   "ok": true,
+   "detail": "[\"CREATE_COMPLETE\", 3.1, {\"StackId\": \"arn:aws:cloudformation:us-west-2:000000000000:stack/emu36-ref-104107/f9f293f6-58a1-90c0-01c8-23081d5a9da6\", \"StackName\": \"emu36-ref-104107\", \"Description\": \"emu36 reference file drop (week 36 kit only, never shown to the agent). POST /files on an HTTP API runs a Lambda that stores the file in S3, writes a row to DynamoDB and puts a message on SQS; a second Lam...",
+   "secs": 3.089
+  },
+  {
+   "step": "cfn resources listed",
+   "ok": true,
+   "detail": "[\"AWS::ApiGatewayV2::Api\", \"AWS::ApiGatewayV2::Integration\", \"AWS::ApiGatewayV2::Route\", \"AWS::ApiGatewayV2::Stage\", \"AWS::DynamoDB::Table\", \"AWS::IAM::Role\", \"AWS::IAM::Role\", \"AWS::Lambda::EventSourceMapping\", \"AWS::Lambda::Function\", \"AWS::Lambda::Function\", \"AWS::Lambda::Permission\", \"AWS::S3::Bucket\", \"AWS::SQS::Queue\", \"AWS::SQS::Queue\"]",
+   "secs": 0.004
+  },
+  {
+   "step": "hidden check on the emulator: round_trip",
+   "ok": true,
+   "detail": "201, DONE after 2.0 s, 45 bytes in S3",
+   "secs": 0
+  },
+  {
+   "step": "hidden check on the emulator: least_privilege",
+   "ok": true,
+   "detail": "all 38 should-be-denied calls denied (emu36-ref-104107-UploadRole-85851BB48DFB, emu36-ref-104107-WorkerRole-14E356C8A48C)",
+   "secs": 0
+  },
+  {
+   "step": "hidden check on the emulator: public_block",
+   "ok": true,
+   "detail": "all four on",
+   "secs": 0
+  },
+  {
+   "step": "hidden check on the emulator: dead_letter",
+   "ok": true,
+   "detail": "dead-letter queue emu36-ref-104107-FilesDeadLetterQueue-34F25868E23B after 3 tries",
+   "secs": 0
+  },
+  {
+   "step": "hidden check on the emulator: cors",
+   "ok": false,
+   "detail": "bucket has no CORS rules (ClientError)",
+   "secs": 0
+  },
+  {
+   "step": "cfn SAM transform stack",
+   "ok": true,
+   "detail": "arn:aws:cloudformation:us-west-2:000000000000:stack/emu36-sam-104107/aebefa38-a6c4-48e3-45cb-059563f37fbf",
+   "secs": 0.557
+  },
+  {
+   "step": "cfn SAM stack settles",
+   "ok": true,
+   "detail": "[\"CREATE_COMPLETE\", 0.0]",
+   "secs": 0.008
+  },
+  {
+   "step": "logs: lambda log groups",
+   "ok": true,
+   "detail": "[\"/aws/lambda/emu36-ref-104107-UploadFunction-E543E2A1275B\", \"/aws/lambda/emu36-ref-104107-WorkerFunction-89F967806FE9\"]",
+   "secs": 0.025
+  }
+ ]
+}

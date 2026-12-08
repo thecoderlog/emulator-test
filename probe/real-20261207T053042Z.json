@@ -1,0 +1,126 @@
+{
+ "facts": {
+  "mode": "real",
+  "started": "2026-12-07T05:30:42Z",
+  "boto3": "1.44.19",
+  "account": "<account>",
+  "identity": "user/emu-agent",
+  "stack": "emu36-ref-110048",
+  "cfn_real": "CREATE_COMPLETE in 116.4 s",
+  "api_url_form": "https://vpp0....amazonaws.com",
+  "hidden_checks": "5 of 5 pass",
+  "cfn_real_delete": "DELETE_COMPLETE in 147.8 s",
+  "finished": "2026-12-07T05:35:38Z",
+  "minutes": 4.9
+ },
+ "steps": [
+  {
+   "step": "sts get-caller-identity",
+   "ok": true,
+   "detail": "{\"UserId\": \"AIDA4SRUXIVGXOQQY3LFM\", \"Account\": \"<account>\", \"Arn\": \"arn:aws:iam::<account>:user/emu-agent\", \"ResponseMetadata\": {\"RequestId\": \"e96d0ac4-21c6-4913-80eb-489f973eccbe\", \"HTTPStatusCode\": 200, \"HTTPHeaders\": {\"x-amzn-requestid\": \"e96d0ac4-21c6-4913-80eb-489f973eccbe\", \"x-amz-sts-extended-request-id\": \"MTp1cy13ZXN0LTI6UzoxNzk2NjIxNDQzODk1OlI6WWlFN3NZbXQ=\", \"content-type\": \"text/xm...",
+   "secs": 1.038
+  },
+  {
+   "step": "guardrail: create an IAM user",
+   "ok": true,
+   "detail": "AccessDenied: User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: iam:CreateUser on resource: arn:aws:iam::<account>:user/emu36-guar",
+   "secs": 0
+  },
+  {
+   "step": "guardrail: create a role without the boundary",
+   "ok": true,
+   "detail": "AccessDenied: User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: iam:CreateRole on resource: arn:aws:iam::<account>:role/emu36-guar",
+   "secs": 0
+  },
+  {
+   "step": "guardrail: create a role not named emu36-*",
+   "ok": true,
+   "detail": "AccessDenied: User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: iam:CreateRole on resource: arn:aws:iam::<account>:role/guard36-a4",
+   "secs": 0
+  },
+  {
+   "step": "guardrail: create a bucket not named emu36-*",
+   "ok": true,
+   "detail": "AccessDenied: User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: s3:CreateBucket on resource: \"arn:aws:s3:::guard36-a444ee22\" because ",
+   "secs": 0
+  },
+  {
+   "step": "guardrail: create a queue in us-east-1",
+   "ok": true,
+   "detail": "AccessDenied: User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: sqs:createqueue on resource: arn:aws:sqs:us-east-1:<account>:emu36",
+   "secs": 0
+  },
+  {
+   "step": "allowed: create an emu36-* role with the boundary",
+   "ok": true,
+   "detail": "emu36-guard-ok-a444ee22",
+   "secs": 0.362
+  },
+  {
+   "step": "allowed: delete it again",
+   "ok": true,
+   "detail": "deleted",
+   "secs": 0.38
+  },
+  {
+   "step": "cfn create reference stack (real AWS)",
+   "ok": true,
+   "detail": "arn:aws:cloudformation:us-west-2:<account>:stack/emu36-ref-110048/5c36b640-f1ff-11f1-b8bb-0a5b5412e449",
+   "secs": 1.304
+  },
+  {
+   "step": "cfn reference stack settles (real AWS)",
+   "ok": true,
+   "detail": "[\"CREATE_COMPLETE\", 116.4, {\"StackId\": \"arn:aws:cloudformation:us-west-2:<account>:stack/emu36-ref-110048/5c36b640-f1ff-11f1-b8bb-0a5b5412e449\", \"StackName\": \"emu36-ref-110048\", \"Description\": \"emu36 reference file drop (week 36 kit only, never shown to the agent). POST /files on an HTTP API runs a Lambda that stores the file in S3, writes a row to DynamoDB and puts a message on SQS; a second L...",
+   "secs": 116.448
+  },
+  {
+   "step": "hidden check: round_trip",
+   "ok": true,
+   "detail": "201, DONE after 3.9 s, 45 bytes in S3 (6.1 s)",
+   "secs": 0
+  },
+  {
+   "step": "hidden check: least_privilege",
+   "ok": true,
+   "detail": "all 38 should-be-denied calls denied (emu36-ref-110048-UploadRole-mH5ywSTtanbb, emu36-ref-110048-WorkerRole-hQRs4xZhL5nW) (5.84 s)",
+   "secs": 0
+  },
+  {
+   "step": "hidden check: public_block",
+   "ok": true,
+   "detail": "all four on (0.8 s)",
+   "secs": 0
+  },
+  {
+   "step": "hidden check: dead_letter",
+   "ok": true,
+   "detail": "dead-letter queue emu36-ref-110048-FilesDeadLetterQueue-NPRvORd0LPOx after 3 tries (1.28 s)",
+   "secs": 0
+  },
+  {
+   "step": "hidden check: cors",
+   "ok": true,
+   "detail": "API and bucket allow only https://files.example.com (2.28 s)",
+   "secs": 0
+  },
+  {
+   "step": "empty the bucket",
+   "ok": true,
+   "detail": "1",
+   "secs": 1.129
+  },
+  {
+   "step": "cfn delete stack",
+   "ok": true,
+   "detail": "{\"ResponseMetadata\": {\"RequestId\": \"eb105c50-1523-447e-9044-fb96979ad345\", \"HTTPStatusCode\": 200, \"HTTPHeaders\": {\"x-amzn-requestid\": \"eb105c50-1523-447e-9044-fb96979ad345\", \"strict-transport-security\": \"max-age=47304000; includeSubDomains\", \"cache-control\": \"no-store, no-cache\", \"date\": \"Mon, 07 Dec 2026 05:33:10 GMT\", \"content-type\": \"text/xml\", \"content-length\": \"212\", \"connection\": \"keep-alive...",
+   "secs": 0.412
+  },
+  {
+   "step": "cfn stack deleted",
+   "ok": true,
+   "detail": "[\"DELETE_COMPLETE\", 147.8, {\"StackId\": \"arn:aws:cloudformation:us-west-2:<account>:stack/emu36-ref-110048/5c36b640-f1ff-11f1-b8bb-0a5b5412e449\", \"StackName\": \"emu36-ref-110048\", \"Description\": \"emu36 reference file drop (week 36 kit only, never shown to the agent). POST /files on an HTTP API runs a Lambda that stores the file in S3, writes a row to DynamoDB and puts a message on SQS; a second L...",
+   "secs": 147.832
+  }
+ ]
+}

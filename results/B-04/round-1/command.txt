@@ -1,0 +1,3 @@
+claude -p "<prompt>" --output-format stream-json --verbose --permission-mode default --session-id 278e4175-155d-4d25-b97c-96cd7ad3f851 --disallowedTools WebFetch WebSearch --max-budget-usd 25 --model claude-sonnet-5-5 --effort medium
+
+Build the service described in SPEC.md, in this folder. Don't ask me anything: decide for yourself. When it's done, reply DONE and the ApiUrl.

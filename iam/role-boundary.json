@@ -1,0 +1,18 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "WhatAnAppRoleMayEverDo",
+      "Effect": "Allow",
+      "Action": ["s3:*", "dynamodb:*", "sqs:*", "logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents",
+                 "xray:PutTraceSegments", "xray:PutTelemetryRecords"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "NeverAccountWide",
+      "Effect": "Deny",
+      "Action": ["s3:PutAccountPublicAccessBlock"],
+      "Resource": "*"
+    }
+  ]
+}

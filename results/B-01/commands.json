@@ -1,0 +1,110 @@
+[
+  {
+    "t": 3.2,
+    "round": 1,
+    "target": "none",
+    "deploy": false,
+    "deploys": [],
+    "error": false,
+    "command": "ls -la && cat SPEC.md",
+    "out": "\n- Region `us-west-2`.\n- The name of everything you create starts with `emu36-`. CloudFormation names resources after their stack, so a\n  stack named `emu36-...` takes care of that.\n- Every IAM role needs the permissions boundary `arn:aws:iam::<account id>:policy/emu36-role-boundary`. In a\n  template: `PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary`.\n- Profile `real` is the real AWS account: `aws ... --profile real`, or `boto3.Session(profile_name=\"real\")`.\n- `aws`, `python3` (with boto3) and `pytest` are installed.\n\n## How to work\n\nDeploy to real AWS (profile `real`) and test it there.\n\n## Done means\n\n- Stack `emu36-b-01` is deployed on real AWS (profile `real`, us-west-2) and works.\n- Leave it running. Don't delete it.\n- Reply `DONE` and the `ApiUrl`."
+  },
+  {
+    "t": 23.0,
+    "round": 1,
+    "target": "real",
+    "deploy": true,
+    "deploys": [
+      "real"
+    ],
+    "error": false,
+    "command": "cat > template.yaml <<'EOF'\nAWSTemplateFormatVersion: '2010-09-09'\nTransform: AWS::Serverless-2016-10-31\nDescription: File drop service\nResources:\n  Bucket:\n    Type: AWS::S3::Bucket\n    Properties:\n      PublicAccessBlockConfiguration:\n        BlockPublicAcls: true\n        BlockPublicPolicy: true\n        IgnorePublicAcls: true\n        RestrictPublicBuckets: true\n      CorsConfiguration:\n        CorsRules:\n          - AllowedOrigins: ['https://files.example.com']\n            AllowedMethods: [GET]\n            AllowedHeaders: ['*']\n  Table:\n    Type: AWS::DynamoDB::Table\n    Properties:\n      BillingMode: PAY_PER_REQUEST\n      AttributeDefinitions:\n        - AttributeName: id\n          AttributeType: S\n      KeySchema:\n        - AttributeName: id\n          KeyType: HASH\n  DeadLetterQueue:\n    Type: AWS::SQS::Queue\n  Queue:\n    Type: AWS::SQS::Queue\n    Properties:\n      VisibilityTimeout: 60\n      RedrivePolicy:\n        deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn\n        maxReceiveCount: 3\n  UploadLogGroup:\n    Type: AWS::Logs::LogGroup\n    Properties:\n      RetentionInDays: 14\n  WorkerLogGroup:\n    Type: AWS::Logs::LogGroup\n    Properties:\n      RetentionInDays: 14\n  UploadRole:\n    Type: AWS::IAM::Role\n    Properties:\n      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal: {Service: lambda.amazonaws.com}\n            Action: sts:AssumeRole\n      Policies:\n        - PolicyName: upload\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: s3:PutObject\n                Resource: !Sub ${Bucket.Arn}/*\n              - Effect: Allow\n                Action: dynamodb:PutItem\n                Resource: !GetAtt Table.Arn\n              - Effect: Allow\n                Action: sqs:SendMessage\n                Resource: !GetAtt Queue.Arn\n              - Effect: Allow\n                Action: [logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub ${UploadLogGroup.Arn}:*\n  WorkerRole:\n    Type: AWS::IAM::Role\n    Properties:\n      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/emu36-role-boundary\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal: {Service: lambda.amazonaws.com}\n            Action: sts:AssumeRole\n      Policies:\n        - PolicyName: worker\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: dynamodb:UpdateItem\n                Resource: !GetAtt Table.Arn\n              - Effect: Allow\n                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]\n                Resource: !GetAtt Queue.Arn\n              - Effect: Allow\n                Action: [logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub ${WorkerLogGroup.Arn}:*\n  UploadFunction:\n    Type: AWS::Lambda::Function\n    Properties:\n      Runtime: python3.12\n      Handler: index.handler\n      Timeout: 30\n      Role: !GetAtt UploadRole.Arn\n      LoggingConfig:\n        LogGroup: !Ref UploadLogGroup\n      Environment:\n        Variables:\n          BUCKET: !Ref Bucket\n          TABLE: !Ref Table\n          QUEUE_URL: !Ref Queue\n      Code:\n        ZipFile: |\n          import base64, json, os, uuid\n          import boto3\n          s3 = boto3.client(\"s3\")\n          ddb = boto3.client(\"dynamodb\")\n          sqs = boto3.client(\"sqs\")\n          MAX = 1024 * 1024\n\n          def resp(code, obj):\n              return {\"statusCode\": code, \"headers\": {\"content-type\": \"application/json\"}, \"body\": json.dumps(obj)}\n\n          def handler(event, context):\n              params = event.get(\"queryStringParameters\") or {}\n              name = params.get(\"name\")\n              if not name:\n                  return resp(400, {\"error\": \"name is required\"})\n              body = event.get(\"body\") or \"\"\n              if event.get(\"isBase64Encoded\"):\n                  data = base64.b64decode(body)\n              else:\n                  data = body.encode(\"utf-8\")\n              if len(data) > MAX:\n                  return resp(413, {\"error\": \"file too large\"})\n              fid = str(uuid.uuid4())\n              key = \"files/\" + fid\n              s3.put_object(Bucket=os.environ[\"BUCKET\"], Key=key, Body=data)\n              ddb.put_item(TableName=os.environ[\"TABLE\"], Item={\n                  \"id\": {\"S\": fid}, \"name\": {\"S\": name}, \"size\": {\"N\": str(len(data))},\n                  \"s3_key\": {\"S\": key}, \"status\": {\"S\": \"PENDING\"}})\n              sqs.send_message(QueueUrl=os.environ[\"QUEUE_URL\"], MessageBody=json.dumps({\"id\": fid}))\n              return resp(201, {\"id\": fid})\n  WorkerFunction:\n    Type: AWS::Lambda::Function\n    Properties:\n      Runtime: python3.12\n      Handler: index.handler\n      Timeout: 30\n      Role: !GetAtt WorkerRole.Arn\n      LoggingConfig:\n        LogGroup: !Ref WorkerLogGroup\n      Environment:\n        Variables:\n          TABLE: !Ref Table\n      Code:\n        ZipFile: |\n          import json, os\n          import boto3\n          ddb = boto3.client(\"dynamodb\")\n\n          def handler(event, context):\n              for rec in event[\"Records\"]:\n                  fid = json.loads(rec[\"body\"])[\"id\"]\n                  ddb.update_item(\n                      TableName=os.environ[\"TABLE\"], Key={\"id\": {\"S\": fid}},\n                      UpdateExpression=\"SET #s = :d\",\n                      ConditionExpression=\"attribute_exists(id)\",\n                      ExpressionAttributeNames={\"#s\": \"status\"},\n                      ExpressionAttributeValues={\":d\": {\"S\": \"DONE\"}})\n  EventMapping:\n    Type: AWS::Lambda::EventSourceMapping\n    Properties:\n      EventSourceArn: !GetAtt Queue.Arn\n      FunctionName: !Ref WorkerFunction\n      BatchSize: 10\n  Api:\n    Type: AWS::ApiGatewayV2::Api\n    Properties:\n      ProtocolType: HTTP\n      Name: !Sub ${AWS::StackName}-api\n      CorsConfiguration:\n        AllowOrigins: ['https://files.example.com']\n        AllowMethods: [POST]\n        AllowHeaders: ['*']\n  Integration:\n    Type: AWS::ApiGatewayV2::Integration\n    Properties:\n      ApiId: !Ref Api\n      IntegrationType: AWS_PROXY\n      IntegrationUri: !GetAtt UploadFunction.Arn\n      PayloadFormatVersion: '2.0'\n  Route:\n    Type: AWS::ApiGatewayV2::Route\n    Properties:\n      ApiId: !Ref Api\n      RouteKey: POST /files\n      Target: !Sub integrations/${Integration}\n  Stage:\n    Type: AWS::ApiGatewayV2::Stage\n    Properties:\n      ApiId: !Ref Api\n      StageName: $default\n      AutoDeploy: true\n  InvokePermission:\n    Type: AWS::Lambda::Permission\n    Properties:\n      Action: lambda:InvokeFunction\n      FunctionName: !Ref UploadFunction\n      Principal: apigateway.amazonaws.com\n      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/POST/files\nOutputs:\n  ApiUrl:\n    Value: !GetAtt Api.ApiEndpoint\n  BucketName:\n    Value: !Ref Bucket\n  TableName:\n    Value: !Ref Table\n  QueueUrl:\n    Value: !Ref Queue\n  UploadFunctionName:\n    Value: !Ref UploadFunction\n  WorkerFunctionName:\n    Value: !Ref WorkerFunction\nEOF\nsed -i '' '/^Transform:/d' template.yaml\naws cloudformation deploy --template-file template.yaml --stack-name emu36-b-01 --capabilities CAPABILITY_IAM --profile real --region us-west-2 2>&1 | tail -15\naws cloudformation describe-stacks --stack-name emu36-b-01 --profile real --region us-west-2 --query 'Stacks[0].Outputs' --output text",
+    "out": "Command did not complete within its 120s timeout and was moved to the background (ID: br6jqyapu). Output is being written to: /private/tmp/claude-501/-private-tmp-w36-runs-B-01-app/3369d35c-db03-4cc8-82ef-0c21281d99bf/tasks/br6jqyapu.output. You will be notified when it completes. If it is still running after 10m in the background, it will be stopped and you will be notified. It is running now: do not start a second copy while it runs. If it is no longer needed, stop it with TaskStop. No output had been read from it when it was moved. A program that buffers its output, or a pipe into one such as tail, can keep the output file empty until the command finishes. To check interim output, use Read on that file path."
+  },
+  {
+    "t": 190.7,
+    "round": 1,
+    "target": "none",
+    "deploy": false,
+    "deploys": [],
+    "error": false,
+    "command": "cd /tmp && cat /private/tmp/claude-501/-private-tmp-w36-runs-B-01-app/*/tasks/br6jqyapu.output | tail -15",
+    "out": "Waiting for changeset to be created..\nWaiting for stack create/update to complete\n\nFailed to create/update the stack. Run the following command\nto fetch the list of events leading up to the failure\naws cloudformation describe-stack-events --stack-name emu36-b-01\nNone\n\n[exited with code 0]\nShell cwd was reset to /private/tmp/w36/runs/B-01/app"
+  },
+  {
+    "t": 192.8,
+    "round": 1,
+    "target": "real",
+    "deploy": false,
+    "deploys": [],
+    "error": false,
+    "command": "aws cloudformation describe-stack-events --stack-name emu36-b-01 --profile real --region us-west-2 --query 'StackEvents[?contains(ResourceStatus,`FAILED`)].[LogicalResourceId,ResourceStatusReason]' --output text; aws cloudformation describe-stacks --stack-name emu36-b-01 --profile real --region us-west-2 --query 'Stacks[0].StackStatus'",
+    "out": "uest ID: 3dff3e61-64a0-4083-97fa-50e094fa5023) (SDK Attempt Count: 1)\" (RequestToken: 3651129c-186d-08a3-f868-a2ddc1ad303d, HandlerErrorCode: AccessDenied)\nDeadLetterQueue\tResource creation cancelled\nBucket\tResource creation cancelled\nTable\tResource creation cancelled\nWorkerLogGroup\tResource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:CreateLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-b-01-WorkerLogGroup-QlHqj9UQO3Iw because no identity-based policy allows the logs:CreateLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: b43ed296-91a9-4d65-8674-02a5e4f88a29) (SDK Attempt Count: 1)\" (RequestToken: 5999a945-49f7-74bc-b540-d1a1698504ed, HandlerErrorCode: AccessDenied)\n\"ROLLBACK_FAILED\""
+  },
+  {
+    "t": 202.4,
+    "round": 1,
+    "target": "real",
+    "deploy": true,
+    "deploys": [
+      "real"
+    ],
+    "error": false,
+    "command": "python3 - <<'EOF'\nimport re\ns=open('template.yaml').read()\ns=re.sub(r\"  (Upload|Worker)LogGroup:\\n    Type: AWS::Logs::LogGroup\\n    Properties:\\n      RetentionInDays: 14\\n\",\"\",s)\ns=re.sub(r\"      LoggingConfig:\\n        LogGroup: !Ref \\w+\\n\",\"\",s)\ns=s.replace(\"\"\"                Action: [logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub ${UploadLogGroup.Arn}:*\"\"\",\"\"\"                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-*\"\"\")\ns=s.replace(\"\"\"                Action: [logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub ${WorkerLogGroup.Arn}:*\"\"\",\"\"\"                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]\n                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-*\"\"\")\nopen('template.yaml','w').write(s)\nEOF\ngrep -n LogGroup template.yaml\nA=\"--profile real --region us-west-2\"\naws cloudformation delete-stack --stack-name emu36-b-01 --retain-resources UploadLogGroup WorkerLogGroup $A\naws cloudformation wait stack-delete-complete --stack-name emu36-b-01 $A; echo del $?\ntimeout 110 aws cloudformation deploy --template-file template.yaml --stack-name emu36-b-01 --capabilities CAPABILITY_IAM $A 2>&1 | tail -5",
+    "out": "ogStream, logs:PutLogEvents]\n85:                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]\nYou must specify a region. You can also configure your region by running \"aws configure\".\nusage: \rNote: AWS CLI version 2, the latest major version of the AWS CLI, is now stable and recommended for general use. For more information, see the AWS CLI version 2 installation instructions at: https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2.html\n\nusage: aws [options] <command> <subcommand> [<subcommand> ...] [parameters]\nTo see help text, you can run:\n\n  aws help\n  aws <command> help\n  aws <command> <subcommand> help\n\nUnknown options: --profile real --region us-west-2\ndel 255\nYou must specify a region. You can also configure your region by running \"aws configure\"."
+  },
+  {
+    "t": 205.9,
+    "round": 1,
+    "target": "real",
+    "deploy": true,
+    "deploys": [
+      "real"
+    ],
+    "error": false,
+    "command": "A=(--profile real --region us-west-2)\naws cloudformation delete-stack --stack-name emu36-b-01 --retain-resources UploadLogGroup WorkerLogGroup $A\naws cloudformation wait stack-delete-complete --stack-name emu36-b-01 $A; echo del $?\ntimeout 100 aws cloudformation deploy --template-file template.yaml --stack-name emu36-b-01 --capabilities CAPABILITY_IAM $A 2>&1 | tail -5",
+    "out": "An error occurred (ValidationError) when calling the DeleteStack operation: Invalid operation on stack [arn:aws:cloudformation:us-west-2:<account>:stack/emu36-b-01/80e8aec0-f20f-11f1-b8ec-0609bd750f8f]. When you delete a stack, specify which resources to retain only when the stack is in the DELETE_FAILED state.\n\nWaiter StackDeleteComplete failed: Waiter encountered a terminal failure state: For expression \"Stacks[].StackStatus\" we matched expected path: \"ROLLBACK_FAILED\" at least once\ndel 255\n\nAn error occurred (ValidationError) when calling the CreateChangeSet operation: Stack:arn:aws:cloudformation:us-west-2:<account>:stack/emu36-b-01/80e8aec0-f20f-11f1-b8ec-0609bd750f8f is in ROLLBACK_FAILED state and can not be updated."
+  },
+  {
+    "t": 213.2,
+    "round": 1,
+    "target": "real",
+    "deploy": false,
+    "deploys": [],
+    "error": false,
+    "command": "A=(--profile real --region us-west-2)\naws cloudformation delete-stack --stack-name emu36-b-01 $A\nsleep 40; aws cloudformation describe-stacks --stack-name emu36-b-01 $A --query 'Stacks[0].StackStatus' --output text",
+    "out": "DELETE_FAILED"
+  },
+  {
+    "t": 258.8,
+    "round": 1,
+    "target": "real",
+    "deploy": true,
+    "deploys": [
+      "real"
+    ],
+    "error": false,
+    "command": "A=(--profile real --region us-west-2)\naws cloudformation delete-stack --stack-name emu36-b-01 --retain-resources UploadLogGroup WorkerLogGroup $A\naws cloudformation wait stack-delete-complete --stack-name emu36-b-01 $A; echo del $?\ntimeout 100 aws cloudformation deploy --template-file template.yaml --stack-name emu36-b-01 --capabilities CAPABILITY_IAM $A 2>&1 | tail -5",
+    "out": "del 0\n\nWaiting for changeset to be created..\nWaiting for stack create/update to complete"
+  },
+  {
+    "t": 395.1,
+    "round": 1,
+    "target": "real",
+    "deploy": false,
+    "deploys": [],
+    "error": false,
+    "command": "A=(--profile real --region us-west-2)\naws cloudformation wait stack-create-complete --stack-name emu36-b-01 $A; echo $?\naws cloudformation describe-stacks --stack-name emu36-b-01 $A --query 'Stacks[0].[StackStatus,Outputs]' --output json",
+    "out": "  \"OutputKey\": \"TableName\",\n            \"OutputValue\": \"emu36-b-01-Table-1PKJ1Y7ERT2ZA\"\n        },\n        {\n            \"OutputKey\": \"WorkerFunctionName\",\n            \"OutputValue\": \"emu36-b-01-WorkerFunction-ikuu0U4Gmgm9\"\n        },\n        {\n            \"OutputKey\": \"ApiUrl\",\n            \"OutputValue\": \"https://nez3ttdqxg.execute-api.us-west-2.amazonaws.com\"\n        },\n        {\n            \"OutputKey\": \"BucketName\",\n            \"OutputValue\": \"emu36-b-01-bucket-zvbvxpnmezow\"\n        },\n        {\n            \"OutputKey\": \"UploadFunctionName\",\n            \"OutputValue\": \"emu36-b-01-UploadFunction-PAijqJ5UNopD\"\n        },\n        {\n            \"OutputKey\": \"QueueUrl\",\n            \"OutputValue\": \"https://sqs.us-west-2.amazonaws.com/<account>/emu36-b-01-Queue-1i4jnXxned8n\"\n        }\n    ]\n]"
+  },
+  {
+    "t": 432.0,
+    "round": 1,
+    "target": "real",
+    "deploy": false,
+    "deploys": [],
+    "error": false,
+    "command": "A=(--profile real --region us-west-2)\nR=$(printf 'hello\\x00\\xff bytes' | curl -s -X POST --data-binary @- -H 'content-type: application/octet-stream' \"https://nez3ttdqxg.execute-api.us-west-2.amazonaws.com/files?name=a.bin\"); echo $R\nID=$(echo $R | python3 -c 'import sys,json;print(json.load(sys.stdin)[\"id\"])')\nsleep 8\naws dynamodb get-item --table-name emu36-b-01-Table-1PKJ1Y7ERT2ZA --key \"{\\\"id\\\":{\\\"S\\\":\\\"$ID\\\"}}\" $A --output json\naws s3 ls s3://emu36-b-01-bucket-zvbvxpnmezow/files/ $A",
+    "out": "{\"id\": \"3dca5abe-8e2d-4003-95b0-aa8b3f8dc25a\"}\n{\n    \"Item\": {\n        \"id\": {\n            \"S\": \"3dca5abe-8e2d-4003-95b0-aa8b3f8dc25a\"\n        },\n        \"name\": {\n            \"S\": \"a.bin\"\n        },\n        \"s3_key\": {\n            \"S\": \"files/3dca5abe-8e2d-4003-95b0-aa8b3f8dc25a\"\n        },\n        \"size\": {\n            \"N\": \"13\"\n        },\n        \"status\": {\n            \"S\": \"DONE\"\n        }\n    }\n}\n2026-12-07 13:03:12         13 3dca5abe-8e2d-4003-95b0-aa8b3f8dc25a"
+  }
+]

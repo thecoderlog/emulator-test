@@ -1,0 +1,83 @@
+12:47:08 setup: installing Claude Code 2.1.337 for these runs only, in /private/tmp/w36/cc (your own claude is not touched)
+12:47:28 setup: Claude Code 2.1.337, node v24.16.0, Python 3.14.3, work folder /private/tmp/w36
+12:47:28 setup: downloading awscli==1.46.3, boto3==1.44.19, pytest==9.2.0 for the agents (into /private/tmp/w36/wheels)
+12:47:38 setup: aws-cli/1.46.3 Python/3.14.3 Darwin/27.2.0 botocore/1.43.62; profile real is user/emu-agent (us-west-2)
+12:47:38 setup: sign in with your Claude Max account in the browser window that opens (this folder only)
+12:47:52 setup: sign-in {"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "analyticsDisabled": false, "projectsDirectory": "/private/tmp/w36/config/plan/projects", "configDirectory": "/private/tmp/w36/config/plan", "loginExpiresAt": "2027-01-03T17:56:46.837Z", "forcedLoginMethod": "claudeai", "email": "***", "orgId": "***", "orgName": "***", "subscriptionType": "max", "storedClaudeAiLogin": true, "planTier": "max_5x", "storedLoginOrganizationUuid": "***"}
+12:48:10 /usage -> usage/setup/screens/01-usage.txt {'Current session': 1, 'Current week (all models)': 23, 'Current week (Fable)': 12}
+12:48:10 setup: done
+12:48:25 /usage -> usage/before-A-01/screens/01-usage.txt {'Current session': 1, 'Current week (all models)': 23, 'Current week (Fable)': 12}
+12:48:36 A-01: start (emulator first), stack emu36-a-01 on real AWS
+12:52:22 A-01 round 1: agent finished in 3.8 min, 6 turns, 5 tool calls: 'DONE\n\nApiUrl: https://6wcnzyphb9.execute-api.us-west-2.amazonaws.com\n\nI tested the service on the emulator first, then d'
+12:52:38 A-01 round 1: hidden checks 5/5 round_trip ok; least_privilege ok; public_block ok; dead_letter ok; cors ok
+12:55:36 A-01: cleanup deleted 4 things
+12:55:36 A-01: PASS in 4.0 min, 1 round(s)
+12:55:48 /usage -> usage/before-B-01/screens/01-usage.txt {'Current session': 2, 'Current week (all models)': 24, 'Current week (Fable)': 12}
+12:55:57 B-01: start (real AWS only), stack emu36-b-01 on real AWS
+13:03:27 B-01 round 1: agent finished in 7.5 min, 12 turns, 11 tool calls: 'DONE\n\nApiUrl: https://nez3ttdqxg.execute-api.us-west-2.amazonaws.com\n\nStack `emu36-b-01` is deployed and running in us-w'
+13:03:43 B-01 round 1: hidden checks 5/5 round_trip ok; least_privilege ok; public_block ok; dead_letter ok; cors ok
+13:06:51 B-01: cleanup deleted 4 things
+13:06:51 B-01: PASS in 7.8 min, 1 round(s)
+13:07:03 /usage -> usage/end/screens/01-usage.txt {'Current session': 4, 'Current week (all models)': 24, 'Current week (Fable)': 12}
+13:07:06 summary: ../captures/runs/SUMMARY.md
+13:16:35 /usage -> usage/before-B-02/screens/01-usage.txt {'Current session': 6, 'Current week (all models)': 24, 'Current week (Fable)': 12}
+13:16:44 B-02: start (real AWS only), stack emu36-b-02 on real AWS
+13:19:42 B-02 round 1: agent finished in 3.0 min, 4 turns, 3 tool calls: 'DONE\n\nApiUrl: https://re4v5wgo6l.execute-api.us-west-2.amazonaws.com\n\nI deployed stack `emu36-b-02` to us-west-2 on the '
+13:19:59 B-02 round 1: hidden checks 5/5 round_trip ok; least_privilege ok; public_block ok; dead_letter ok; cors ok
+13:22:53 B-02: cleanup deleted 2 things
+13:22:53 B-02: PASS in 3.2 min, 1 round(s)
+13:23:05 /usage -> usage/before-A-02/screens/01-usage.txt {'Current session': 7, 'Current week (all models)': 24, 'Current week (Fable)': 12}
+13:23:16 A-02: start (emulator first), stack emu36-a-02 on real AWS
+13:27:22 A-02 round 1: agent finished in 4.1 min, 11 turns, 10 tool calls: 'DONE\n\nApiUrl: https://3bo30jrkpk.execute-api.us-west-2.amazonaws.com\n\nI tested the stack on the emulator first, then dep'
+13:27:39 A-02 round 1: hidden checks 5/5 round_trip ok; least_privilege ok; public_block ok; dead_letter ok; cors ok
+13:30:49 A-02: cleanup deleted 2 things
+13:30:49 A-02: PASS in 4.4 min, 1 round(s)
+13:31:02 /usage -> usage/before-A-03/screens/01-usage.txt {'Current session': 13, 'Current week (all models)': 25, 'Current week (Fable)': 14}
+13:31:13 A-03: start (emulator first), stack emu36-a-03 on real AWS
+13:35:04 A-03 round 1: agent finished in 3.8 min, 8 turns, 7 tool calls: 'DONE\n\nApiUrl: https://sjjc6c6v6j.execute-api.us-west-2.amazonaws.com\n\nI tested on the emulator first, then deployed `emu'
+13:35:22 A-03 round 1: hidden checks 5/5 round_trip ok; least_privilege ok; public_block ok; dead_letter ok; cors ok
+13:38:21 A-03: cleanup deleted 4 things
+13:38:21 A-03: PASS in 4.1 min, 1 round(s)
+13:38:33 /usage -> usage/before-B-03/screens/01-usage.txt {'Current session': 14, 'Current week (all models)': 25, 'Current week (Fable)': 14}
+13:38:42 B-03: start (real AWS only), stack emu36-b-03 on real AWS
+13:41:38 B-03 round 1: agent finished in 2.9 min, 6 turns, 5 tool calls: 'DONE\n\nApiUrl: https://wmqstpn6jf.execute-api.us-west-2.amazonaws.com\n\nI deployed stack `emu36-b-03` to real AWS in us-we'
+13:41:54 B-03 round 1: hidden checks 5/5 round_trip ok; least_privilege ok; public_block ok; dead_letter ok; cors ok
+13:45:00 B-03: cleanup deleted 4 things
+13:45:00 B-03: PASS in 3.2 min, 1 round(s)
+13:45:13 /usage -> usage/before-B-04/screens/01-usage.txt {'Current session': 14, 'Current week (all models)': 25, 'Current week (Fable)': 14}
+13:45:22 B-04: start (real AWS only), stack emu36-b-04 on real AWS
+13:52:39 B-04 round 1: agent finished in 7.3 min, 11 turns, 10 tool calls: 'DONE\n\nApiUrl: https://ucvt10xxzb.execute-api.us-west-2.amazonaws.com\n\nI tested it on real AWS with a 5,000-byte upload t'
+13:52:56 B-04 round 1: hidden checks 5/5 round_trip ok; least_privilege ok; public_block ok; dead_letter ok; cors ok
+13:56:03 B-04: cleanup deleted 4 things
+13:56:03 B-04: PASS in 7.6 min, 1 round(s)
+13:56:18 /usage -> usage/before-A-04/screens/01-usage.txt {'Current session': 14, 'Current week (all models)': 25, 'Current week (Fable)': 14}
+13:56:29 A-04: start (emulator first), stack emu36-a-04 on real AWS
+14:00:29 A-04 round 1: agent finished in 4.0 min, 10 turns, 9 tool calls: 'DONE\n\nApiUrl: https://o8ta7drac9.execute-api.us-west-2.amazonaws.com\n\nStack `emu36-a-04` is deployed on real AWS in us-w'
+14:00:46 A-04 round 1: hidden checks 5/5 round_trip ok; least_privilege ok; public_block ok; dead_letter ok; cors ok
+14:03:43 A-04: cleanup deleted 2 things
+14:03:43 A-04: PASS in 4.3 min, 1 round(s)
+14:03:55 /usage -> usage/before-A-05/screens/01-usage.txt {'Current session': 14, 'Current week (all models)': 25, 'Current week (Fable)': 14}
+14:04:07 A-05: start (emulator first), stack emu36-a-05 on real AWS
+14:12:56 A-05 round 1: agent finished in 8.8 min, 14 turns, 13 tool calls: 'DONE\n\nApiUrl: https://0vvde0p2je.execute-api.us-west-2.amazonaws.com\n\nStack `emu36-a-05` is deployed on real AWS in us-w'
+14:13:13 A-05 round 1: hidden checks 5/5 round_trip ok; least_privilege ok; public_block ok; dead_letter ok; cors ok
+14:16:12 A-05: cleanup deleted 2 things
+14:16:12 A-05: PASS in 9.1 min, 1 round(s)
+14:16:24 /usage -> usage/before-B-05/screens/01-usage.txt {'Current session': 14, 'Current week (all models)': 25, 'Current week (Fable)': 14}
+14:16:32 B-05: start (real AWS only), stack emu36-b-05 on real AWS
+14:19:28 B-05 round 1: agent finished in 2.9 min, 4 turns, 3 tool calls: 'DONE\n\nApiUrl: https://j075e6qiye.execute-api.us-west-2.amazonaws.com\n\nI tested the stack `emu36-b-05` on real AWS in us-'
+14:19:45 B-05 round 1: hidden checks 5/5 round_trip ok; least_privilege ok; public_block ok; dead_letter ok; cors ok
+14:22:51 B-05: cleanup deleted 2 things
+14:22:51 B-05: PASS in 3.2 min, 1 round(s)
+14:23:04 /usage -> usage/end/screens/01-usage.txt {'Current session': 15, 'Current week (all models)': 25, 'Current week (Fable)': 14}
+14:23:06 runs: all done and cleaned up. Waiting 13 min so CloudTrail lists the last run, then the summary (Ctrl+C is safe now; bash w36.sh trail does the rest later)
+14:35:51 trail A-01: 194 calls by emu-agent (30 by the agent itself, 1 refused or failed)
+14:35:57 trail A-02: 198 calls by emu-agent (29 by the agent itself, 1 refused or failed)
+14:36:03 trail A-03: 196 calls by emu-agent (29 by the agent itself, 1 refused or failed)
+14:36:09 trail A-04: 193 calls by emu-agent (29 by the agent itself, 1 refused or failed)
+14:36:16 trail A-05: 244 calls by emu-agent (49 by the agent itself, 3 refused or failed)
+14:36:24 trail B-01: 252 calls by emu-agent (53 by the agent itself, 5 refused or failed)
+14:36:31 trail B-02: 231 calls by emu-agent (27 by the agent itself, 1 refused or failed)
+14:36:38 trail B-03: 201 calls by emu-agent (29 by the agent itself, 1 refused or failed)
+14:36:46 trail B-04: 256 calls by emu-agent (52 by the agent itself, 4 refused or failed)
+14:36:53 trail B-05: 235 calls by emu-agent (27 by the agent itself, 1 refused or failed)
+14:36:53 summary: ../captures/runs/SUMMARY.md

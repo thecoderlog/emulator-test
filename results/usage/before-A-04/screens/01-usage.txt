@@ -1,0 +1,45 @@
+# before-A-04 · usage · t=12.7s · 08:26:16 UTC
+ ▐▛███▛█   Claude Code v2.1.337
+▝▜██████▀  Opus 5.5 · Claude Max
+ ▝▝   ▝▝   /private/tmp/w36/screens
+
+
+∷ Auto now compacts near 400k tokens · /autocompact 1m to opt out
+
+❯ /usage
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Settings  Status   Config   Usage   Stats
+
+  Session
+  Estimated cost:         $0.0000
+  Total duration (API):   0s
+  Total duration (wall):  4s
+  Total code changes:     0 lines added, 0 lines removed
+  Usage:                  0 input, 0 output, 0 cache read, 0 cache write
+
+  Current session
+  ███████                                            14% used
+  Resets 5pm (Asia/Calcutta)
+
+  Current week (all models)
+  ████████████▌                                      25% used
+  Resets Dec 11 at 12:30pm (Asia/Calcutta)
+
+  Current week (Fable)
+  ███████                                            14% used
+  Resets Dec 11 at 12:29pm (Asia/Calcutta)
+
+  Usage credits
+  Usage credits are off · /usage-credits to turn them on
+
+  ←/→ to switch · Esc to close
+
+
+
+
+
+
+
+
+

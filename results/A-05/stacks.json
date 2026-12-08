@@ -1,0 +1,151 @@
+[
+  {
+    "name": "emu36-a-05",
+    "status": "CREATE_COMPLETE",
+    "created": 379.2,
+    "deleted": null,
+    "stack_ops": [
+      {
+        "t": 379.2,
+        "status": "REVIEW_IN_PROGRESS"
+      },
+      {
+        "t": 385.2,
+        "status": "CREATE_IN_PROGRESS"
+      },
+      {
+        "t": 486.1,
+        "status": "CREATE_COMPLETE"
+      }
+    ],
+    "failures": [],
+    "events": 49
+  },
+  {
+    "name": "emu36-a-05",
+    "status": "DELETE_COMPLETE",
+    "created": 127.1,
+    "deleted": 341.2,
+    "stack_ops": [
+      {
+        "t": 127.1,
+        "status": "REVIEW_IN_PROGRESS"
+      },
+      {
+        "t": 133.1,
+        "status": "CREATE_IN_PROGRESS"
+      },
+      {
+        "t": 138.2,
+        "status": "ROLLBACK_IN_PROGRESS"
+      },
+      {
+        "t": 262.2,
+        "status": "ROLLBACK_FAILED"
+      },
+      {
+        "t": 304.5,
+        "status": "DELETE_IN_PROGRESS"
+      },
+      {
+        "t": 307.6,
+        "status": "DELETE_FAILED"
+      },
+      {
+        "t": 341.2,
+        "status": "DELETE_IN_PROGRESS"
+      },
+      {
+        "t": 343.7,
+        "status": "DELETE_COMPLETE"
+      }
+    ],
+    "failures": [
+      {
+        "t": 136.6,
+        "resource": "WorkerLogGroup",
+        "type": "AWS::Logs::LogGroup",
+        "status": "CREATE_FAILED",
+        "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:CreateLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-WorkerLogGroup-fQChavp3289q because no identity-based policy allows the logs:CreateLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: f3689939-1b7b-4346-b551-5a93fc594412) (SDK Attempt Count: 1)\" (RequestToken: 73a98811-1e49-37bf-d4bc-ce75806e4eb9, HandlerErrorCode: AccessDen"
+      },
+      {
+        "t": 136.7,
+        "resource": "UploadLogGroup",
+        "type": "AWS::Logs::LogGroup",
+        "status": "CREATE_FAILED",
+        "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:CreateLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-UploadLogGroup-njnBa0Uf0q1h because no identity-based policy allows the logs:CreateLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: bb0540f2-2d75-4117-ba93-869ed976e724) (SDK Attempt Count: 1)\" (RequestToken: 346cda0c-68d8-2bba-62f5-dd858670ee09, HandlerErrorCode: AccessDen"
+      },
+      {
+        "t": 136.8,
+        "resource": "DeadLetterQueue",
+        "type": "AWS::SQS::Queue",
+        "status": "CREATE_FAILED",
+        "reason": "Resource creation cancelled"
+      },
+      {
+        "t": 136.9,
+        "resource": "Table",
+        "type": "AWS::DynamoDB::Table",
+        "status": "CREATE_FAILED",
+        "reason": "Resource creation cancelled"
+      },
+      {
+        "t": 137.0,
+        "resource": "Queue",
+        "type": "AWS::SQS::Queue",
+        "status": "CREATE_FAILED",
+        "reason": "Resource creation cancelled"
+      },
+      {
+        "t": 137.9,
+        "resource": "Bucket",
+        "type": "AWS::S3::Bucket",
+        "status": "CREATE_FAILED",
+        "reason": "Resource creation cancelled"
+      },
+      {
+        "t": 140.3,
+        "resource": "WorkerLogGroup",
+        "type": "AWS::Logs::LogGroup",
+        "status": "DELETE_FAILED",
+        "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:DeleteLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-WorkerLogGroup-fQChavp3289q because no identity-based policy allows the logs:DeleteLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: bd4af4fc-62cc-4aa5-8cb3-952fcc0767be) (SDK Attempt Count: 1)\" (RequestToken: ff08a8a9-36f9-994d-1ac3-976000b04265, HandlerErrorCode: InvalidRe"
+      },
+      {
+        "t": 140.3,
+        "resource": "UploadLogGroup",
+        "type": "AWS::Logs::LogGroup",
+        "status": "DELETE_FAILED",
+        "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:DeleteLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-UploadLogGroup-njnBa0Uf0q1h because no identity-based policy allows the logs:DeleteLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: 658157bc-146e-4381-9eb9-2b44424a7d96) (SDK Attempt Count: 1)\" (RequestToken: 5bf7300f-3141-f958-86f0-041fbfe042a9, HandlerErrorCode: InvalidRe"
+      },
+      {
+        "t": 262.2,
+        "resource": "emu36-a-05",
+        "type": "AWS::CloudFormation::Stack",
+        "status": "ROLLBACK_FAILED",
+        "reason": "The following resource(s) failed to delete: [UploadLogGroup, WorkerLogGroup]. "
+      },
+      {
+        "t": 307.3,
+        "resource": "UploadLogGroup",
+        "type": "AWS::Logs::LogGroup",
+        "status": "DELETE_FAILED",
+        "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:DeleteLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-UploadLogGroup-njnBa0Uf0q1h because no identity-based policy allows the logs:DeleteLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: 99758734-90a6-4b0c-aa65-f112931fa85c) (SDK Attempt Count: 1)\" (RequestToken: dcce38bb-be9b-9467-125b-7af5e9f2ec3d, HandlerErrorCode: InvalidRe"
+      },
+      {
+        "t": 307.4,
+        "resource": "WorkerLogGroup",
+        "type": "AWS::Logs::LogGroup",
+        "status": "DELETE_FAILED",
+        "reason": "Resource handler returned message: \"User: arn:aws:iam::<account>:user/emu-agent is not authorized to perform: logs:DeleteLogGroup on resource: arn:aws:logs:us-west-2:<account>:log-group:emu36-a-05-WorkerLogGroup-fQChavp3289q because no identity-based policy allows the logs:DeleteLogGroup action (Service: CloudWatchLogs, Status Code: 400, Request ID: 4937280e-406e-4a3b-99fb-7cb01616e4a6) (SDK Attempt Count: 1)\" (RequestToken: d57b8b63-c29c-dca7-487d-1ebb29822f6a, HandlerErrorCode: InvalidRe"
+      },
+      {
+        "t": 307.6,
+        "resource": "emu36-a-05",
+        "type": "AWS::CloudFormation::Stack",
+        "status": "DELETE_FAILED",
+        "reason": "The following resource(s) failed to delete: [UploadLogGroup, WorkerLogGroup]. "
+      }
+    ],
+    "events": 49
+  }
+]

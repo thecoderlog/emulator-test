@@ -1,0 +1,117 @@
+{
+ "facts": {
+  "mode": "deployer2",
+  "started": "2026-12-07T14:53:02Z",
+  "boto3": "1.44.19",
+  "region_rule": "the region rule did not block a us-west-2 queue",
+  "verdict": "without the region rule: see the steps (log-group stack failed, reference stack failed)",
+  "finished": "2026-12-07T14:53:12Z",
+  "minutes": 0.2
+ },
+ "steps": [
+  {
+   "step": "admin: policy emu36-role-boundary",
+   "ok": true,
+   "detail": "arn:aws:iam::000000000000:policy/emu36-role-boundary",
+   "secs": 0.048
+  },
+  {
+   "step": "admin: policy emu36-agent-boundary (as on real AWS)",
+   "ok": true,
+   "detail": "arn:aws:iam::000000000000:policy/emu36-agent-boundary",
+   "secs": 0.005
+  },
+  {
+   "step": "admin: policy emu36-agent-boundary-noregion (the same, minus the region rule)",
+   "ok": true,
+   "detail": "arn:aws:iam::000000000000:policy/emu36-agent-boundary-noregion",
+   "secs": 0.003
+  },
+  {
+   "step": "admin: policy emu36-agent",
+   "ok": true,
+   "detail": "arn:aws:iam::000000000000:policy/emu36-agent",
+   "secs": 0.003
+  },
+  {
+   "step": "admin: as emu-agent: user, policy, key",
+   "ok": true,
+   "detail": "emu-agent-202303, key ...6BIP",
+   "secs": 0.012
+  },
+  {
+   "step": "admin: as emu-agent, no region rule: user, policy, key",
+   "ok": true,
+   "detail": "emu-agent-nr-202303, key ...2NOC",
+   "secs": 0.009
+  },
+  {
+   "step": "as emu-agent: queue emu36-* in us-west-2 (real AWS allows)",
+   "ok": true,
+   "detail": "created",
+   "secs": 0
+  },
+  {
+   "step": "as emu-agent: log group /aws/lambda/emu36-* (real AWS allows)",
+   "ok": false,
+   "detail": "AccessDeniedException: refused logs:CreateLogGroup (with an explicit deny in a permissions boundary)",
+   "secs": 0
+  },
+  {
+   "step": "as emu-agent: log group not under /aws/lambda/emu36- (real AWS refuses)",
+   "ok": true,
+   "detail": "AccessDeniedException: refused logs:CreateLogGroup (with an explicit deny in a permissions boundary)",
+   "secs": 0
+  },
+  {
+   "step": "as emu-agent: log-group template (real AWS refused this)",
+   "ok": false,
+   "error": "AccessDenied: User: arn:aws:iam::000000000000:user/emu-agent-202303 is not authorized to perform: cloudformation:CreateStack on resource: arn:aws:cloudformation:us-west-2:000000000000:stack/emu36-lg-a-202303/* with an explicit deny in a permissions boundary: arn:aws:iam::000000000000:policy/emu36-agent-boundary",
+   "code": "AccessDenied",
+   "http": 403,
+   "not_implemented": false,
+   "secs": 0.054
+  },
+  {
+   "step": "as emu-agent: reference stack (real AWS allowed this)",
+   "ok": false,
+   "error": "AccessDenied: User: arn:aws:iam::000000000000:user/emu-agent-202303 is not authorized to perform: cloudformation:CreateStack on resource: arn:aws:cloudformation:us-west-2:000000000000:stack/emu36-ref-a-202303/* with an explicit deny in a permissions boundary: arn:aws:iam::000000000000:policy/emu36-agent-boundary",
+   "code": "AccessDenied",
+   "http": 403,
+   "not_implemented": false,
+   "secs": 0.009
+  },
+  {
+   "step": "as emu-agent, no region rule: queue emu36-* in us-west-2 (real AWS allows)",
+   "ok": true,
+   "detail": "created",
+   "secs": 0
+  },
+  {
+   "step": "as emu-agent, no region rule: log group /aws/lambda/emu36-* (real AWS allows)",
+   "ok": true,
+   "detail": "created",
+   "secs": 0
+  },
+  {
+   "step": "as emu-agent, no region rule: log group not under /aws/lambda/emu36- (real AWS refuses)",
+   "ok": true,
+   "detail": "AccessDeniedException: refused logs:CreateLogGroup (because no identity-based policy allows)",
+   "secs": 0
+  },
+  {
+   "step": "as emu-agent, no region rule: log-group template (real AWS refused this)",
+   "ok": false,
+   "error": "RuntimeError: ROLLBACK_COMPLETE in 0.5 s: UploadLogGroup (AWS: refused logs:CreateLogGroup (because no identity-based policy allows)",
+   "code": "RuntimeError",
+   "secs": 0.579
+  },
+  {
+   "step": "as emu-agent, no region rule: reference stack (real AWS allowed this)",
+   "ok": false,
+   "error": "RuntimeError: ROLLBACK_COMPLETE in 3.1 s: UploadFunction (AWS: refused iam:PassRole (because no identity-based policy allows) | WorkerFunction (AWS: refused iam:PassRole (because no identity-based policy allows)",
+   "code": "RuntimeError",
+   "secs": 6.275
+  }
+ ]
+}
